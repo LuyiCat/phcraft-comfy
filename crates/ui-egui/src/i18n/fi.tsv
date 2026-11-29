@@ -701,7 +701,7 @@
 	Additional plugins folder	Lisälaajennusten kansio
 	Install Plug-in…	Asenna laajennus…
 	Export Presets	Vie esiasetukset
-	Import brushes (.abr)	Tuo siveltimiä (.abr)
+	Import brushes (.abr, .brushset, .brush)	Tuo siveltimiä (.abr, .brushset, .brush)
 	Migrate Presets	Siirrä esiasetukset
 	Thumbnail size (smallest: list)	Pikkukuvan koko (pienin: luettelo)
 	Reset GPU Backend	Nollaa GPU-taustajärjestelmä
@@ -1067,7 +1067,7 @@
 	Rename Brush…	Nimeä sivellin uudelleen…
 	Delete Brush	Poista sivellin
 	Import Brushes…	Tuo siveltimiä…
-	Import Brushes… (.abr or image)	Tuo siveltimiä… (.abr tai kuva)
+	Import Brushes… (.abr, .brushset, .brush or image)	Tuo siveltimiä… (.abr, .brushset, .brush tai kuva)
 	Import Brush from Image…	Tuo sivellin kuvasta…
 	Gradient Preset Options	Liukuvärin esiasetusten asetukset
 	Import .GRD	Tuo .GRD

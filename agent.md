@@ -44,6 +44,12 @@
 - 改动字体菜单、字体包或字体嵌入方式后，必须在模拟器或真机上实际点开字体菜单确认分组、名字和样张，并选一个中文字体输入中文；不能只凭渲染样张或单元测试宣称完成。没有辅助功能权限时，用一个独立的 XCUITest（`XCUIApplication(bundleIdentifier:)` 加坐标点击）驱动模拟器。
 - 主机验证（需嵌入字体包）：`CRAFT_FONTS_DIR=$PWD/craft-fonts PHOTOCOMFY_FONTS_DIR=$PWD/photocomfy-fonts cargo test -p photocraft-ui-egui --lib -- font_picker_tests:: font_preview`，以及 `cargo test -p photocraft-text --lib -- native_family_names a_native_name_follows`。详见 `docs/photocomfy-fonts.md`。
 
+### 1.5 笔刷导入格式必须在设备上用真实文件走通
+
+- 画笔库可以导入 Photoshop 笔刷（`.abr`）和 Procreate 笔刷（`.brushset` 套装、单个 `.brush`）。新增或改动一种导入格式后，必须在模拟器或真机上用真实文件走完整个路径：从“画笔设置 › 画笔”的导入按钮打开系统文件选择器，选中文件，画笔出现在以文件名命名的组里，再用导入的笔刷画出一笔；每种格式各验一次。只凭解析器、映射或引擎命令的单元测试不得宣称完成。没有辅助功能权限时，用 `apps/photocraft-ios/uitest` 的 XCUITest 探针驱动模拟器。
+- 不得分发 Procreate 或任何第三方的笔刷素材，包括 Procreate 自带的形状图和纹理图；应用只读取用户自己导入的文件，文件里没有的图像用计算笔尖或程序纹理代替并在导入结果里说明。本地验证用的样本放在被 git 忽略的 `out/` 下，不入库。
+- 主机验证：`cargo test -p photocraft-io --lib brushset`、`cargo test -p photocraft-engine --lib preset_import_cmds`、`cargo test -p photocraft-ui-egui --lib preset_files_ui`。格式、映射和近似之处见 `docs/photocomfy-brushes.md`。
+
 ## 2. Git 核心原则
 
 - `main` 是唯一的长期分支，也是远程仓库的默认分支。

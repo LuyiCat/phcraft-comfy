@@ -1328,7 +1328,7 @@
 	Gradient Preset Options	Opcje ustawień predefiniowanych gradientu
 	Import .GRD	Importuj .GRD
 	Choose a gradient file (.grd).	Wybierz plik gradientów (.grd).
-	Import brushes (.abr)	Importuj pędzle (.abr)
+	Import brushes (.abr, .brushset, .brush)	Importuj pędzle (.abr, .brushset, .brush)
 	Import Presets	Importuj ustawienia wstępne
 	Imported	Zaimportowano
 	Indent First	Wcięcie pierwszego wiersza
@@ -2216,7 +2216,7 @@
 	Expand group  ({key}-click: all groups)	Rozwiń grupę  (kliknięcie z {key}: wszystkie grupy)
 	Fade steps	Kroki zanikania
 	Hide the layer's effects  ({key}-click: all layers)	Ukryj efekty warstwy  (kliknięcie z {key}: wszystkie warstwy)
-	Import Brushes… (.abr or image)	Importuj pędzle… (.abr lub obraz)
+	Import Brushes… (.abr, .brushset, .brush or image)	Importuj pędzle… (.abr, .brushset, .brush lub obraz)
 	Import Brush from Image…	Importuj pędzel z obrazu…
 	Move Group Down	Przesuń grupę w dół
 	Move Group Up	Przesuń grupę w górę

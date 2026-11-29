@@ -18,13 +18,15 @@ struct Step: Decodable {
     var tap: [Double]? // x, y: a point of the display (a screenshot's pixels over 2)
     var type: String? // text typed into whatever has keyboard focus
     var swipe: [Double]? // x1, y1, x2, y2, hold (seconds) at the end
-    var key: String? // a key of the hardware keyboard, by name ("return", "escape")
+    var key: String? // a key of the hardware keyboard by name: return, escape, delete, tab
     var sleep: Double? // seconds
     var shot: String? // screenshot file name, without the prefix or `.png`
     var tree: String? // accessibility tree dump file name, without the prefix or `.txt`
     var label: String? // tap the first element whose accessibility label is exactly this
     var waitLabel: String? // wait (up to 40 s) for an element whose label is exactly this
     var reveal: Reveal? // swipe again (up to 5 times) until the labelled element is on screen
+    var appTree: String? // accessibility tree of another app by bundle id (a system picker the app shows), to `<step>-app-<bundle>.txt`
+    var appLabel: [String]? // bundle id, label: tap the first element of that app whose label is exactly this
 }
 
 final class UiProbeTests: XCTestCase {
@@ -137,7 +139,15 @@ final class UiProbeTests: XCTestCase {
                 }
             }
             if let k = step.key {
-                attempt("key \(k)") { self.app.typeKey(k, modifierFlags: []) }
+                attempt("key \(k)") {
+                    // typeKey takes a key's own character, not its name.
+                    let named = ["return": XCUIKeyboardKey.return, "escape": .escape, "delete": .delete, "tab": .tab]
+                    if let key = named[k] {
+                        self.app.typeKey(key, modifierFlags: [])
+                    } else {
+                        self.app.typeKey(XCUIKeyboardKey(rawValue: k) ?? .escape, modifierFlags: [])
+                    }
+                }
             }
             if let t = step.type {
                 attempt("type \(t)") { self.app.typeText(t) }
@@ -149,6 +159,18 @@ final class UiProbeTests: XCTestCase {
             }
             if let t = step.tree {
                 write(app.debugDescription.data(using: .utf8)!, "\(tag)-\(t).txt")
+            }
+            // The system's document picker runs in another process, out of the app's tree.
+            if let bundle = step.appTree {
+                write(XCUIApplication(bundleIdentifier: bundle).debugDescription.data(using: .utf8)!, "\(tag)-app-\(bundle).txt")
+            }
+            if let al = step.appLabel, al.count == 2 {
+                attempt("appLabel \(al)") {
+                    let query = XCUIApplication(bundleIdentifier: al[0]).descendants(matching: .any).matching(NSPredicate(format: "label == %@", al[1]))
+                    for _ in 0..<40 where query.allElementsBoundByIndex.isEmpty { usleep(500_000) }
+                    try XCTSkipUnless(query.allElementsBoundByIndex.first != nil, "no element with label \(al[1]) in \(al[0])")
+                    query.allElementsBoundByIndex.first?.tap()
+                }
             }
             if let s = step.sleep {
                 usleep(UInt32(max(0, s) * 1_000_000))

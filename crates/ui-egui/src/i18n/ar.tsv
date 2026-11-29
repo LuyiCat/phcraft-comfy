@@ -1238,7 +1238,7 @@
 	Gradient Preset Options	خيارات الإعداد المسبق للتدرج
 	Import .GRD	استيراد .GRD
 	Choose a gradient file (.grd).	اختر ملف تدرج (.grd).
-	Import brushes (.abr)	استيراد الفُرش (.abr)
+	Import brushes (.abr, .brushset, .brush)	استيراد الفُرش (.abr, .brushset, .brush)
 	Import Presets	استيراد الإعدادات المسبقة
 	Imported	مستورد
 	Indent First	مسافة بادئة للسطر الأول
@@ -2130,7 +2130,7 @@
 	Expand group  ({key}-click: all groups)	توسيع المجموعة  ({key}+نقر: كل المجموعات)
 	Fade steps	خطوات التلاشي
 	Hide the layer's effects  ({key}-click: all layers)	إخفاء تأثيرات الطبقة  ({key}+نقر: كل الطبقات)
-	Import Brushes… (.abr or image)	استيراد الفُرش… (.abr أو صورة)
+	Import Brushes… (.abr, .brushset, .brush or image)	استيراد الفُرش… (.abr, .brushset, .brush أو صورة)
 	Import Brush from Image…	استيراد فرشاة من صورة…
 	Move Group Down	تحريك المجموعة لأسفل
 	Move Group Up	تحريك المجموعة لأعلى

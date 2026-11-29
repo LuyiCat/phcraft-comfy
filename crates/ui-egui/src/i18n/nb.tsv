@@ -700,7 +700,7 @@
 	Additional plugins folder	Ekstra mappe for programtillegg
 	Install Plug-in…	Installer programtillegg…
 	Export Presets	Eksporter forvalg
-	Import brushes (.abr)	Importer pensler (.abr)
+	Import brushes (.abr, .brushset, .brush)	Importer pensler (.abr, .brushset, .brush)
 	Migrate Presets	Overfør forvalg
 	Thumbnail size (smallest: list)	Miniatyrstørrelse (minste: liste)
 	Reset GPU Backend	Tilbakestill GPU-motor
@@ -1066,7 +1066,7 @@
 	Rename Brush…	Gi penselen nytt navn…
 	Delete Brush	Slett pensel
 	Import Brushes…	Importer pensler…
-	Import Brushes… (.abr or image)	Importer pensler… (.abr eller bilde)
+	Import Brushes… (.abr, .brushset, .brush or image)	Importer pensler… (.abr, .brushset, .brush eller bilde)
 	Import Brush from Image…	Importer pensel fra bilde…
 	Gradient Preset Options	Alternativer for gradientforvalg
 	Import .GRD	Importer .GRD

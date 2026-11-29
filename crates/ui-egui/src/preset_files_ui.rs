@@ -1,6 +1,7 @@
 //! Preset files opened like documents (File › Open, drag-and-drop, the Brushes panel's
 //! Import Brushes…, the Preset Manager's Load…): Photoshop brushes (`.abr`) go to the brush
-//! library through `brush.presets.importAbr`, gradients (`.grd`) to the Gradients panel through
+//! library through `brush.presets.importAbr`, Procreate brushes (`.brushset`, `.brush`) to the
+//! same library through `brush.presets.importBrushset`, gradients (`.grd`) to the Gradients panel through
 //! `gradient.presets.importGrd`, layer styles (`.asl`) to the Styles panel through
 //! `style.presets.importAsl`, swatches (`.aco`, `.act`, `.ase`) to the Swatches panel through
 //! `swatches.import`, patterns (`.pat`) to the Patterns panel through `pattern.import`, keyboard
@@ -15,8 +16,12 @@ use crate::PhotocraftApp;
 /// Extensions handled here rather than by the document importer (`.aco`/`.act`/`.ase` swatches go to
 /// the Swatches panel through [`crate::swatches_ui::import_bytes`]).
 /// `.psp` is Photoshop's live `Keyboard Shortcuts.psp` (the same XML as a `.kys`); other `.psp`
-/// settings files are refused with a clear message.
-pub const PRESET_EXTS: &[&str] = &["abr", "grd", "asl", "pat", "aco", "act", "ase", "kys", "psp"];
+/// settings files are refused with a clear message. A `.brush` is a single Procreate brush, and
+/// goes where a `.brushset` does.
+pub const PRESET_EXTS: &[&str] = &["abr", "brushset", "brush", "grd", "asl", "pat", "aco", "act", "ase", "kys", "psp"];
+
+/// Brush library files: each becomes one group of presets named after the file.
+pub const BRUSH_FILE_EXTS: &[&str] = &["abr", "brushset", "brush"];
 
 fn ext(name: &str) -> String {
     std::path::Path::new(name).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
@@ -27,13 +32,14 @@ pub fn is_preset_file(name: &str) -> bool {
     PRESET_EXTS.contains(&ext(name).as_str())
 }
 
-/// Image files Import Brushes… offers besides `.abr`: each becomes a sampled brush tip.
+/// Image files Import Brushes… offers besides brush files: each becomes a sampled brush tip.
 pub const BRUSH_IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "tif", "tiff", "psd", "psb", "bmp", "gif", "webp", "tga"];
 
-/// Brushes panel / brush preset picker › Import Brushes…: an `.abr` joins the brush library as a
-/// group (as File › Open does), an image file becomes a new brush preset with that image as its tip.
+/// Brushes panel / brush preset picker › Import Brushes…: a Photoshop (`.abr`) or Procreate
+/// (`.brushset`, `.brush`) file joins the brush library as a group (as File › Open does), an
+/// image file becomes a new brush preset with that image as its tip.
 pub fn import_brushes(app: &mut PhotocraftApp) -> Result<Value, String> {
-    let exts: Vec<&str> = std::iter::once("abr").chain(BRUSH_IMAGE_EXTS.iter().copied()).collect();
+    let exts: Vec<&str> = BRUSH_FILE_EXTS.iter().copied().chain(BRUSH_IMAGE_EXTS.iter().copied()).collect();
     app.pick_file_bytes_filtered(&exts, |app, name, bytes| match open(app, &name, &bytes) {
         Some(r) => r.map(|()| Value::Null),
         None => import_brush_image(app, &name, &bytes),
@@ -88,6 +94,7 @@ fn source(name: &str, bytes: &[u8]) -> Value {
 pub fn open(app: &mut PhotocraftApp, name: &str, bytes: &[u8]) -> Option<Result<(), String>> {
     let (cmd, what) = match ext(name).as_str() {
         "abr" => ("brush.presets.importAbr", "brushes"),
+        "brushset" | "brush" => ("brush.presets.importBrushset", "brushes"),
         "grd" => ("gradient.presets.importGrd", "gradients"),
         "asl" => ("style.presets.importAsl", "styles"),
         "pat" => ("pattern.import", "patterns"),
@@ -168,6 +175,9 @@ mod tests {
     #[test]
     fn recognises_preset_files() {
         assert!(is_preset_file("/a/b/Set.ABR"));
+        assert!(is_preset_file("Inking.brushset"));
+        assert!(is_preset_file("Studio Pen.BRUSH"));
+        assert!(!is_preset_file("brushset"));
         assert!(is_preset_file("sunsets.grd"));
         assert!(is_preset_file("Comic Styles.ASL"));
         assert!(is_preset_file("Brand.ACO"));
@@ -290,7 +300,7 @@ mod tests {
         app.poll_file_dialog(&egui::Context::default(), None);
         match asked.borrow().first() {
             Some(crate::file_dialog::FileDialogRequest::Open { extensions: Some(e), .. }) => {
-                assert!(e.iter().any(|x| x == "abr") && e.iter().any(|x| x == "png"), "{e:?}")
+                assert!(BRUSH_FILE_EXTS.iter().chain(std::iter::once(&"png")).all(|x| e.iter().any(|y| y == x)), "{e:?}")
             }
             other => panic!("expected a filtered open dialog, got {other:?}"),
         }
@@ -299,5 +309,57 @@ mod tests {
         let TipShape::Sampled(tip) = &app.session.tools.brush.tip else { panic!("sampled tip expected") };
         assert_eq!((tip.width, tip.height), (3, 8));
         assert!(app.ui.panels.brush_settings && app.ui.brush_tab == 1, "the Brushes tab shows the new brush");
+    }
+
+    fn procreate_set() -> Vec<u8> {
+        use photocraft_io::brushset::testgen::{Brush, Setting, stamp_png};
+        let ink = Brush::new(&[("name", Setting::Text("Ink".into())), ("maxSize", Setting::Num(0.1))]).with_shape(stamp_png(16, 16));
+        let soft = Brush::new(&[("name", Setting::Text("Soft".into())), ("bundledShapePath", Setting::Text("Brush-Preset-Soft.png".into()))]);
+        Brush::set("Kit", &[("aaaa", &ink), ("bbbb", &soft)], false)
+    }
+
+    /// Opening `Kit.brushset` (or one `.brush`) imports its brushes as a group with the first one
+    /// current, as an `.abr` does: a group of the same name is asked about, and what Procreate
+    /// keeps outside the file is reported.
+    #[test]
+    fn opens_procreate_brushes_in_the_brush_library() {
+        use photocraft_engine::paint::TipShape;
+        use photocraft_io::brushset::testgen::Brush;
+        let set = procreate_set();
+        let single = Brush::new(&[("name", photocraft_io::brushset::testgen::Setting::Text("Ink".into()))]).file();
+        let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
+        let in_group = |app: &PhotocraftApp, g: &str| app.session.tools.presets.iter().filter(|p| p.group == g).count();
+        open(&mut app, "Kit.brushset", &set).unwrap().unwrap();
+        assert_eq!(in_group(&app, "Kit"), 2);
+        assert!(matches!(app.session.tools.brush.tip, TipShape::Sampled(_)), "the first imported brush is current");
+        assert!(!app.ui.status_error, "{}", app.ui.status);
+        assert!(app.ui.status.contains("brushes from Kit (notes: 1;") && app.ui.status.contains("Brush-Preset-Soft.png"), "{}", app.ui.status);
+        assert!(app.ui.panels.brush_settings && app.ui.brush_tab == 1, "the Brushes tab shows the new brushes");
+        // Importing it again asks before touching the group, as for an `.abr`.
+        open(&mut app, "Kit.brushset", &set).unwrap().unwrap();
+        let id = app.ui.dialogs.iter().find(|d| crate::preset_group_prompt::owns(&d.fields)).map(|d| d.id).expect("the prompt is open");
+        crate::dialogs::cancel(&mut app, id).unwrap();
+        assert_eq!(in_group(&app, "Kit"), 2);
+        // A single brush of Procreate's.
+        open(&mut app, "Solo.brush", &single).unwrap().unwrap();
+        assert_eq!(in_group(&app, "Solo"), 1);
+    }
+
+    /// Import Brushes… with a Procreate set, through the picker, which offers the Procreate files.
+    #[test]
+    fn import_brushes_takes_a_procreate_set() {
+        let set = procreate_set();
+        let (show, asked) = crate::file_dialog::fake(vec![Some(crate::file_dialog::FileDialogAnswer::Contents("Kit.brushset".into(), set))]);
+        let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services { file_dialog: Some(show), ..Default::default() });
+        import_brushes(&mut app).unwrap();
+        app.poll_file_dialog(&egui::Context::default(), None);
+        match asked.borrow().first() {
+            Some(crate::file_dialog::FileDialogRequest::Open { extensions: Some(e), .. }) => {
+                assert!(["abr", "brushset", "brush", "png"].iter().all(|x| e.iter().any(|y| y == x)), "{e:?}")
+            }
+            other => panic!("expected a filtered open dialog, got {other:?}"),
+        }
+        assert_eq!(app.session.tools.presets.iter().filter(|p| p.group == "Kit").count(), 2);
+        assert!(app.ui.status.contains("brushes from Kit"), "{}", app.ui.status);
     }
 }

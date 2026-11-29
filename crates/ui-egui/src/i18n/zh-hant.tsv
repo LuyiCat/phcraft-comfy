@@ -1330,7 +1330,7 @@
 	Gradient Preset Options	漸層預設選項
 	Import .GRD	匯入 .GRD
 	Choose a gradient file (.grd).	請選擇漸層檔案 (.grd)。
-	Import brushes (.abr)	匯入筆刷 (.abr)
+	Import brushes (.abr, .brushset, .brush)	匯入筆刷 (.abr, .brushset, .brush)
 	Import Presets	匯入預設集
 	Imported	已匯入
 	Indent First	首行縮排
@@ -2229,7 +2229,7 @@
 	Expand group  ({key}-click: all groups)	展開群組 ({key}+按一下：全部群組)
 	Fade steps	淡出步數
 	Hide the layer's effects  ({key}-click: all layers)	隱藏圖層效果 ({key}+按一下：所有圖層)
-	Import Brushes… (.abr or image)	匯入筆刷… (.abr 或影像)
+	Import Brushes… (.abr, .brushset, .brush or image)	匯入筆刷… (.abr, .brushset, .brush 或影像)
 	Import Brush from Image…	從影像匯入筆刷…
 	Move Group Down	下移群組
 	Move Group Up	上移群組
@@ -3261,3 +3261,11 @@ smartSvg	AI/PDF/EPS contents will be edited as SVG. Saving replaces the embedded
 	Chinese fonts	中文字體
 	Japanese fonts	日文字體
 	Korean fonts	韓文字體
+@plural	The brush group “{group}” already has {n} brush of yours.|The brush group “{group}” already has {n} brushes of yours.	筆刷群組「{group}」中已有 {n} 支你的筆刷。
+@plural	The gradient group “{group}” already exists ({n} gradient).|The gradient group “{group}” already exists ({n} gradients).	漸層群組「{group}」已存在（{n} 個漸層）。
+	Import as New Group	匯入為新群組
+	Import as New Group keeps “{group}” and adds the file as a new group beside it.	「匯入為新群組」會保留「{group}」，並將檔案加入為旁邊的新群組。
+	Replace deletes everything in “{group}” first, including presets you edited or moved there. This can't be undone.	「取代」會先刪除「{group}」中的所有內容，包括你在其中編輯或移入的預設集。此操作無法復原。
+	Answer the open import question first, then import this file again.	請先回答開啟中的匯入問題，然後再次匯入此檔案。
+	No import is waiting. Import the file again.	沒有等待中的匯入。請再次匯入該檔案。
+	Import Gradients	匯入漸層

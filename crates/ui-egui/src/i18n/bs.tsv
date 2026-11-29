@@ -1164,7 +1164,7 @@
 	Ignore All	Zanemari sve
 	Image Size	Veličina slike
 	Import Brushes…	Uvezi četkice…
-	Import brushes (.abr)	Uvezi četkice (.abr)
+	Import brushes (.abr, .brushset, .brush)	Uvezi četkice (.abr, .brushset, .brush)
 	Import Presets	Uvezi predloške
 	Imported	Uvezeno
 	Indent First	Uvlaka prvog
@@ -4461,7 +4461,7 @@ shape	Appearance	Izgled
 	Font size presets	Unaprijed zadane veličine fonta
 	Leading presets	Unaprijed zadani prored
 	Tracking presets	Unaprijed zadani razmak slova
-	Import Brushes… (.abr or image)	Uvezi četkice… (.abr ili slika)
+	Import Brushes… (.abr, .brushset, .brush or image)	Uvezi četkice… (.abr, .brushset, .brush ili slika)
 	Import Brush from Image…	Uvezi četkicu iz slike…
 @plural	Imported {n} pattern from {file}|Imported {n} patterns from {file}	Uvezen {n} uzorak iz {file}|Uvezena {n} uzorka iz {file}|Uvezeno {n} uzoraka iz {file}
 	Export As: {name}	Izvezi kao: {name}

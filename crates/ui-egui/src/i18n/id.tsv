@@ -1304,7 +1304,7 @@
 	Gradient Preset Options	Opsi Preset Gradien
 	Import .GRD	Impor .GRD
 	Choose a gradient file (.grd).	Pilih file gradien (.grd).
-	Import brushes (.abr)	Impor kuas (.abr)
+	Import brushes (.abr, .brushset, .brush)	Impor kuas (.abr, .brushset, .brush)
 	Import Presets	Impor Preset
 	Imported	Diimpor
 	Indent First	Indentasi Pertama
@@ -2191,7 +2191,7 @@
 	Expand group  ({key}-click: all groups)	Bentangkan grup  ({key}-klik: semua grup)
 	Fade steps	Langkah pudar
 	Hide the layer's effects  ({key}-click: all layers)	Sembunyikan efek layer  ({key}-klik: semua layer)
-	Import Brushes… (.abr or image)	Impor Kuas… (.abr atau gambar)
+	Import Brushes… (.abr, .brushset, .brush or image)	Impor Kuas… (.abr, .brushset, .brush atau gambar)
 	Import Brush from Image…	Impor Kuas dari Gambar…
 	Move Group Down	Pindah Grup ke Bawah
 	Move Group Up	Pindah Grup ke Atas

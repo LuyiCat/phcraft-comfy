@@ -397,7 +397,7 @@
 	Gradient Preset Options	Επιλογές προεπιλογών ντεγκραντέ
 	Import .GRD	Εισαγωγή .GRD
 	Choose a gradient file (.grd).	Επιλέξτε αρχείο ντεγκραντέ (.grd).
-	Import brushes (.abr)	Εισαγωγή πινέλων (.abr)
+	Import brushes (.abr, .brushset, .brush)	Εισαγωγή πινέλων (.abr, .brushset, .brush)
 	Mask All	Απόκρυψη όλων με μάσκα
 	Mask Options	Επιλογές μάσκας
 	Masking	Χρήση μασκών
@@ -2660,7 +2660,7 @@
 	Image Size:	Μέγεθος εικόνας:
 	Image interpolation	Παρεμβολή εικόνας
 	Image previews	Προεπισκοπήσεις εικόνων
-	Import Brushes… (.abr or image)	Εισαγωγή πινέλων… (.abr ή εικόνα)
+	Import Brushes… (.abr, .brushset, .brush or image)	Εισαγωγή πινέλων… (.abr, .brushset, .brush ή εικόνα)
 	Import Brush from Image…	Εισαγωγή πινέλου από εικόνα…
 	Import Presets	Εισαγωγή προεπιλογών
 	Imported	Εισήχθη

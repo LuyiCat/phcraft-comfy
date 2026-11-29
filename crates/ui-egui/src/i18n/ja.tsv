@@ -1340,7 +1340,7 @@
 	Gradient Preset Options	グラデーションプリセットのオプション
 	Import .GRD	.GRD を読み込み
 	Choose a gradient file (.grd).	グラデーションファイル (.grd) を選択してください。
-	Import brushes (.abr)	ブラシ (.abr) を読み込み
+	Import brushes (.abr, .brushset, .brush)	ブラシ (.abr, .brushset, .brush) を読み込み
 	Import Presets	プリセットを読み込み
 	Imported	読み込み済み
 	Indent First	先頭行の字下げ
@@ -2233,7 +2233,7 @@
 	Fade steps	フェードのステップ数
 	Hide the layer's effects  ({key}-click: all layers)	レイヤーの効果を隠す ({key}+クリック: すべてのレイヤー)
 	Import Brushes… (.abr)	ブラシを読み込み…(.abr)
-	Import Brushes… (.abr or image)	ブラシを読み込み…(.abr または画像)
+	Import Brushes… (.abr, .brushset, .brush or image)	ブラシを読み込み…(.abr, .brushset, .brush または画像)
 	Import Brush from Image…	画像からブラシを読み込み…
 	Move Group Down	グループを下へ移動
 	Move Group Up	グループを上へ移動

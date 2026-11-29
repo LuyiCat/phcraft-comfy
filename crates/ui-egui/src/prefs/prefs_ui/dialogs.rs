@@ -274,8 +274,8 @@ pub(super) fn presets_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut M
         if ui.add_enabled(selected < list.len(), egui::Button::new(tl!("Delete"))).clicked() {
             let _ = app.run("edit.presets.presetManager", json!({"action": "delete", "kind": kind, "index": selected}));
         }
-        // Load Photoshop brushes (.abr) into the library.
-        if kind == "brushes" && ui.button(tl!("Load…")).on_hover_text(tl!("Import brushes (.abr)")).clicked() {
+        // Load Photoshop (.abr) or Procreate (.brushset, .brush) brushes into the library.
+        if kind == "brushes" && ui.button(tl!("Load…")).on_hover_text(tl!("Import brushes (.abr, .brushset, .brush)")).clicked() {
             let _ = app.open_dialog_file();
         }
     });

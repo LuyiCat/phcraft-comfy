@@ -12,6 +12,11 @@
 # Environment: PROBE_SCREEN (display size in points, default 834x1210), PROBE_TAP_SCALE (default
 # 1.25: taps land at 0.8x of a display point on the iPad Pro 11-inch iOS 27 simulator; 1 when a tap
 # reaches exactly where it is aimed, as frames.txt and a screenshot tell).
+#   PROBE_SEED_DIR: a directory whose files are copied into the reinstalled app's Documents folder
+#   before the launch, where the system document picker lists them under On My iPad › PhotoComfy:
+#   the files an Open / Import step can pick.
+#   PROBE_KEEP=1: drive the app that is already installed and running (no reinstall, no relaunch),
+#   so a state an earlier script left (an imported brush, an open document) carries over.
 set -eu
 
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -27,16 +32,25 @@ DERIVED="$REPO/apps/photocraft-ios/ios/.ios-build/uitest-derived"
 
 xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1
-xcrun simctl terminate "$UDID" photoComfy >/dev/null 2>&1 || true
-xcrun simctl uninstall "$UDID" photoComfy >/dev/null 2>&1 || true
-xcrun simctl install "$UDID" "$APP"
+if [ -z "${PROBE_KEEP:-}" ]; then
+  xcrun simctl terminate "$UDID" photoComfy >/dev/null 2>&1 || true
+  xcrun simctl uninstall "$UDID" photoComfy >/dev/null 2>&1 || true
+  xcrun simctl install "$UDID" "$APP"
+  if [ -n "${PROBE_SEED_DIR:-}" ]; then
+    DATA="$(xcrun simctl get_app_container "$UDID" photoComfy data)"
+    mkdir -p "$DATA/Documents"
+    cp -R "$PROBE_SEED_DIR"/. "$DATA/Documents/"
+  fi
+fi
 
 xcodebuild build-for-testing -project "$UITEST/UiProbe.xcodeproj" -scheme UiProbeTests \
   -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" CODE_SIGNING_ALLOWED=NO > "$REPO/out/uitest/build.log" 2>&1 \
   || { tail -20 "$REPO/out/uitest/build.log" >&2; exit 1; }
 
-SIMCTL_CHILD_PHOTOCRAFT_OPEN_NEW=1 xcrun simctl launch "$UDID" photoComfy >/dev/null
-sleep 4
+if [ -z "${PROBE_KEEP:-}" ]; then
+  SIMCTL_CHILD_PHOTOCRAFT_OPEN_NEW=1 xcrun simctl launch "$UDID" photoComfy >/dev/null
+  sleep 4
+fi
 mkdir -p "$OUT"
 TEST_RUNNER_PROBE_ATTACH=1 TEST_RUNNER_PROBE_SCRIPT="$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")" \
 TEST_RUNNER_PROBE_OUT="$OUT" TEST_RUNNER_PROBE_LAUNCH_ENV="" \

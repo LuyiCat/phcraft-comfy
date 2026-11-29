@@ -32,6 +32,15 @@ which PhotoComfy is while the menu is open. The layer tray works as on iPadOS (d
 out for the tray strip, or Add to Tray in its long-press menu; switch documents, then place).
 Crash recovery stays unset and the shell degrades gracefully, as in the browser.
 
+## Brush import
+
+Brush Settings › Brushes › the folder button imports Photoshop brush libraries (`.abr`), Procreate brushes
+(`.brushset` sets and single `.brush` files) and images (a tip): each file becomes a preset group named after
+it, with its first brush current. The in-app picker opens its Files tab with those extensions, and the picked
+bytes are routed by extension in `crates/ui-egui/src/preset_files_ui.rs`. What a Procreate brush keeps outside
+the file or what this brush model has no equivalent for is replaced and reported:
+[docs/photocomfy-brushes.md](../../docs/photocomfy-brushes.md).
+
 ## Opening and saving files
 
 The system SAF pickers can't answer a NativeActivity (`onActivityResult` is not forwarded to

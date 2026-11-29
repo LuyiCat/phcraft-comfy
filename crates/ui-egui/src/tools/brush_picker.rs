@@ -63,7 +63,7 @@ pub enum Pick {
     OpenSettings,
     /// Save the current brush as a new preset, then name it in the rename bar.
     NewPreset,
-    /// Import brushes (.abr) with the file dialog.
+    /// Import brushes (.abr, .brushset, .brush or an image) with the file dialog.
     Import,
 }
 

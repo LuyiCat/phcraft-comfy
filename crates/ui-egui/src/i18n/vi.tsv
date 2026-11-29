@@ -2152,7 +2152,7 @@ layers	Fill:	Độ tô:
 	Gradient picker	Bộ chọn chuyển sắc
 	Gradient stops	Điểm dừng chuyển sắc
 	Heart	Trái tim
-	Import brushes (.abr)	Nhập cọ (.abr)
+	Import brushes (.abr, .brushset, .brush)	Nhập cọ (.abr, .brushset, .brush)
 	Import Brushes…	Nhập cọ…
 	Import Swatches…	Nhập mẫu màu…
 	Knockout	Đục lỗ

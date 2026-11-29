@@ -1349,7 +1349,7 @@
 	Gradient Preset Options	Možnosti předvoleb přechodu
 	Import .GRD	Importovat .GRD
 	Choose a gradient file (.grd).	Vyberte soubor přechodů (.grd).
-	Import brushes (.abr)	Importovat štětce (.abr)
+	Import brushes (.abr, .brushset, .brush)	Importovat štětce (.abr, .brushset, .brush)
 	Import Presets	Importovat přednastavení
 	Imported	Importováno
 	Indent First	Odsazení prvního řádku
@@ -2245,7 +2245,7 @@
 	Expand group  ({key}-click: all groups)	Rozbalit skupinu  ({key}+kliknutí: všechny skupiny)
 	Fade steps	Kroky zeslabení
 	Hide the layer's effects  ({key}-click: all layers)	Skrýt efekty vrstvy  ({key}+kliknutí: všechny vrstvy)
-	Import Brushes… (.abr or image)	Importovat štětce… (.abr nebo obrázek)
+	Import Brushes… (.abr, .brushset, .brush or image)	Importovat štětce… (.abr, .brushset, .brush nebo obrázek)
 	Import Brush from Image…	Importovat štětec z obrázku…
 	Move Group Down	Posunout skupinu dolů
 	Move Group Up	Posunout skupinu nahoru

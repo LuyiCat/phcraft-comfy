@@ -698,7 +698,7 @@
 	Additional plugins folder	Ytterligare plugin-mapp
 	Install Plug-in…	Installera plugin…
 	Export Presets	Exportera förinställningar
-	Import brushes (.abr)	Importera penslar (.abr)
+	Import brushes (.abr, .brushset, .brush)	Importera penslar (.abr, .brushset, .brush)
 	Migrate Presets	Migrera förinställningar
 	Thumbnail size (smallest: list)	Miniatyrstorlek (minsta: lista)
 	Reset GPU Backend	Återställ GPU-backend
@@ -1064,7 +1064,7 @@
 	Rename Brush…	Byt namn på pensel…
 	Delete Brush	Ta bort pensel
 	Import Brushes…	Importera penslar…
-	Import Brushes… (.abr or image)	Importera penslar… (.abr eller bild)
+	Import Brushes… (.abr, .brushset, .brush or image)	Importera penslar… (.abr, .brushset, .brush eller bild)
 	Import Brush from Image…	Importera pensel från bild…
 	Gradient Preset Options	Alternativ för gradientförinställningar
 	Import .GRD	Importera .GRD

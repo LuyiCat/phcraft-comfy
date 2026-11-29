@@ -485,6 +485,7 @@ fn apply_data_set_is_judged_by_the_values_it_applies() {
 fn automation_rejects_ambient_path_commands_and_preferences() {
     for (id, params) in [
         ("brush.presets.importAbr", serde_json::json!({"path": "/outside/set.abr"})),
+        ("brush.presets.importBrushset", serde_json::json!({"path": "/outside/set.brushset"})),
         ("brush.presets.importImage", serde_json::json!({"path": "/outside/tip.png"})),
         ("gradient.presets.importGrd", serde_json::json!({"path": "/outside/set.grd"})),
         ("plugin.install", serde_json::json!({"path": "/outside/plugin.wasm"})),
@@ -505,6 +506,7 @@ fn automation_rejects_ambient_path_commands_and_preferences() {
     }
     for (id, params) in [
         ("brush.presets.importAbr", serde_json::json!({"data": "QUJD"})),
+        ("brush.presets.importBrushset", serde_json::json!({"data": "QUJD"})),
         ("brush.presets.importImage", serde_json::json!({"data": "QUJD"})),
         ("gradient.presets.importGrd", serde_json::json!({"data": "QUJD"})),
         ("plugin.install", serde_json::json!({"data": "QUJD"})),
@@ -795,6 +797,7 @@ fn whole_preferences_update_cannot_enable_automation_script_events() {
 
     for (id, params) in [
         ("brush.presets.importAbr", serde_json::json!({"path": "/outside/set.abr"})),
+        ("brush.presets.importBrushset", serde_json::json!({"path": "/outside/set.brush"})),
         ("gradient.presets.importGrd", serde_json::json!({"path": "/outside/set.grd"})),
         ("plugin.install", serde_json::json!({"path": "/outside/plugin.wasm"})),
         ("plugin.reload", serde_json::json!({"path": "/outside/plugins"})),

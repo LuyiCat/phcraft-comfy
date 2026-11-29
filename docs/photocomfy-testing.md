@@ -13,6 +13,11 @@ cargo test -p photocraft-ui-egui --lib -- portrait_ touch_scale touch_interface
 
 # 交互回放（kittest harness，按 iOS/Android 事件投递方式模拟点击与笔画）
 cargo test -p photocraft-ui-egui --lib -- ios_tap_flow
+
+# 笔刷文件导入：Procreate 格式的解析与映射、引擎命令（含导入后真实落笔的像素检查）、界面分流
+cargo test -p photocraft-io --lib brushset
+cargo test -p photocraft-engine --lib preset_import_cmds
+cargo test -p photocraft-ui-egui --lib preset_files_ui
 ```
 
 配套静态检查：
@@ -70,5 +75,8 @@ BT=~/Library/Android/sdk/build-tools/<最新版>
 - `crates/ui-egui/src/ios_tap_flow_tests.rs` — 按 iOS 事件流回放的点击/手势测试，含竖屏布局与缩放收敛回归。
 - `crates/ui-egui/src/quick_actions_tests.rs` — 触屏快捷栏层级（浮动窗口遮盖）测试。
 - `crates/ui-egui/src/prefs/prefs_ui/tests.rs` — 界面缩放、触摸开关的定向测试。
+- `crates/io/src/brushset/tests.rs` — `.brushset` / `.brush` 的读取、映射与损坏文件处理。
+- `apps/photocraft-ios/uitest/` — 模拟器上的脚本化真实点击（UiProbe）；`font-menu.json` 验字体菜单，
+  `brush-import.json` 经系统文件选择器导入三种笔刷文件（`agent.md` §1.4、§1.5）。
 - `tests/interactions/` — 交互测试数据。
 - `docs/integration-testing/` — 上游的集成测试框架说明。

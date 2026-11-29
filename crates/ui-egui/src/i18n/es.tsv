@@ -1282,7 +1282,7 @@
 	Gradient Preset Options	Opciones de ajustes preestablecidos de degradado
 	Import .GRD	Importar .GRD
 	Choose a gradient file (.grd).	Seleccione un archivo de degradados (.grd).
-	Import brushes (.abr)	Importar pinceles (.abr)
+	Import brushes (.abr, .brushset, .brush)	Importar pinceles (.abr, .brushset, .brush)
 	Import Presets	Importar ajustes preestablecidos
 	Imported	Importado
 	Indent First	Sangría de primera línea
@@ -2176,7 +2176,7 @@
 	Expand group  ({key}-click: all groups)	Expandir grupo  ({key}-clic: todos los grupos)
 	Fade steps	Pasos de desvanecimiento
 	Hide the layer's effects  ({key}-click: all layers)	Ocultar los efectos de la capa  ({key}-clic: todas las capas)
-	Import Brushes… (.abr or image)	Importar pinceles… (.abr o imagen)
+	Import Brushes… (.abr, .brushset, .brush or image)	Importar pinceles… (.abr, .brushset, .brush o imagen)
 	Import Brush from Image…	Importar pincel desde imagen…
 	Move Group Down	Mover grupo abajo
 	Move Group Up	Mover grupo arriba

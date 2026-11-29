@@ -40,6 +40,7 @@ pub mod affinity;
 pub mod annotations_map;
 pub mod asl_map;
 pub mod blocks;
+pub mod brushset;
 pub mod camera_raw_xmp;
 mod channel_map;
 pub mod comps_map;

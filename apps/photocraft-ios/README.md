@@ -60,6 +60,17 @@ downloads into the ignored `photocomfy-fonts/`, checked against `scripts/photoco
 Under a Chinese interface the font menu heads its list with a 中文字体 group that names these families in
 Chinese and shows a Chinese sample beside each, so they read as Chinese fonts rather than as more Latin ones.
 
+## Brush import
+
+Brush Settings › Brushes › the folder button imports Photoshop brush libraries (`.abr`), Procreate brushes
+(`.brushset` sets and single `.brush` files) and images (a tip, as Define Brush Preset makes one). Each file
+becomes a preset group named after it, with its first brush current. `PCDocumentPicker.m` opens the system
+picker on `public.data`, so every file shows whatever its extension and `.brushset` files are picked straight
+from Files (Downloads, iCloud Drive); the picked bytes are routed by extension in
+`crates/ui-egui/src/preset_files_ui.rs`, so no path is read. What a Procreate brush keeps outside the file
+(Procreate's own shape and grain images) or what this brush model has no equivalent for is replaced and
+reported: [docs/photocomfy-brushes.md](../../docs/photocomfy-brushes.md).
+
 ## Build and run
 
 Use **Xcode only** for iOS builds, signing, installation, simulation and device runs. Open

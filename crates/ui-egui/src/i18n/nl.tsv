@@ -1264,7 +1264,7 @@
 	Gradient Preset Options	Opties voor verloopvoorinstellingen
 	Import .GRD	.GRD importeren
 	Choose a gradient file (.grd).	Kies een verloopbestand (.grd).
-	Import brushes (.abr)	Penselen (.abr) importeren
+	Import brushes (.abr, .brushset, .brush)	Penselen (.abr, .brushset, .brush) importeren
 	Import Presets	Voorinstellingen importeren
 	Imported	Geïmporteerd
 	Indent First	Eerste regel inspringen
@@ -2151,7 +2151,7 @@
 	Expand group  ({key}-click: all groups)	Groep uitvouwen  ({key}-klik: alle groepen)
 	Fade steps	Afzwakstappen
 	Hide the layer's effects  ({key}-click: all layers)	De effecten van de laag verbergen  ({key}-klik: alle lagen)
-	Import Brushes… (.abr or image)	Penselen importeren… (.abr of afbeelding)
+	Import Brushes… (.abr, .brushset, .brush or image)	Penselen importeren… (.abr, .brushset, .brush of afbeelding)
 	Import Brush from Image…	Penseel uit afbeelding importeren…
 	Move Group Down	Groep omlaag
 	Move Group Up	Groep omhoog

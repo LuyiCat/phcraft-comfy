@@ -831,7 +831,7 @@
 	Additional plugins folder	Додаткова тека плагінів
 	Install Plug-in…	Установити плагін…
 	Export Presets	Експортувати набори
-	Import brushes (.abr)	Імпортувати пензлі (.abr)
+	Import brushes (.abr, .brushset, .brush)	Імпортувати пензлі (.abr, .brushset, .brush)
 	Migrate Presets	Перенести набори
 	Thumbnail size (smallest: list)	Розмір мініатюр (найменший: список)
 	Reset GPU Backend	Скинути графічний бекенд
@@ -3028,7 +3028,7 @@ fontWeight	Italic	Курсивний
 	Frame {current} / {total}	Кадр {current} / {total}
 	Create new brush from the current settings	Створити новий пензель із поточних параметрів
 	Delete brush	Видалити пензель
-	Import Brushes… (.abr or image)	Імпортувати пензлі… (.abr або зображення)
+	Import Brushes… (.abr, .brushset, .brush or image)	Імпортувати пензлі… (.abr, .brushset, .brush або зображення)
 	Import Brush from Image…	Імпортувати пензель із зображення…
 	System Info	Інформація про систему
 	Click to sample the foreground colour  ·  {key}-click for background	Клацання бере зразок переднього плану  ·  {key}+клацання для фону

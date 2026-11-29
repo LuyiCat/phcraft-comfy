@@ -4,6 +4,9 @@
 //!   library as one group named after the file, with the file's own folders nested inside it
 //!   as Photoshop does (Brushes panel › Import Brushes…, Preset Manager). Parsing lives in
 //!   `photocraft-psd` (`abr`), the mapping onto [`BrushSettings`] in `photocraft-io` (`abr_map`).
+//! - `brush.presets.importBrushset` does the same for a Procreate `.brushset` or `.brush` file
+//!   (read and mapped in `photocraft-io`'s `brushset`), reporting what Procreate keeps outside
+//!   the file or this brush model has no equivalent for.
 //! - `brush.presets.importImage` turns an image file (anything File › Open reads: PNG, JPEG,
 //!   TIFF, PSD…) into a sampled-tip brush preset, as Edit › Define Brush Preset does with a
 //!   selection: dark pixels paint, white and transparent ones don't (TOOL-213-12).
@@ -111,11 +114,37 @@ impl UniqueNames {
     }
 }
 
+/// A kind of brush file: how large it may be and who reads it into presets.
+struct BrushFormat {
+    cmd: &'static str,
+    file: &'static str,
+    max_bytes: u64,
+    read: fn(&[u8], &str, &photocraft_raster::Interrupt) -> std::result::Result<photocraft_io::abr_map::AbrImport, String>,
+}
+
+const ABR: BrushFormat =
+    BrushFormat { cmd: "brush.presets.importAbr", file: ".abr file", max_bytes: MAX_ABR_FILE_BYTES, read: photocraft_io::abr_map::read_abr_with };
+const BRUSHSET: BrushFormat = BrushFormat {
+    cmd: "brush.presets.importBrushset",
+    file: ".brush or .brushset file",
+    max_bytes: MAX_FILE_BYTES,
+    read: photocraft_io::brushset::read_brushset_with,
+};
+
 fn import_abr(s: &mut Session, p: &Value) -> Result<Value> {
-    let cmd = "brush.presets.importAbr";
+    import_brush_file(s, p, &ABR)
+}
+
+fn import_brushset(s: &mut Session, p: &Value) -> Result<Value> {
+    import_brush_file(s, p, &BRUSHSET)
+}
+
+/// Brushes panel › Import Brushes…: a background job when started with `Session::start` (#210):
+/// reading and decoding the file run on a worker, cancellable before each brush; the library
+/// changes on apply.
+fn import_brush_file(s: &mut Session, p: &Value, format: &BrushFormat) -> Result<Value> {
+    let (cmd, file, max_bytes, read) = (format.cmd, format.file, format.max_bytes, format.read);
     let label = "Import Brushes";
-    // A background job when started with `Session::start` (#210): reading and decoding the
-    // file run on a worker, cancellable before each brush; the library changes on apply.
     let params = p.clone();
     // Only the keys the apply step reads: `data` can be a ~1.3 GiB base64 string.
     let params_apply = json!({ "replace": p.get("replace"), "select": p.get("select") });
@@ -125,21 +154,25 @@ fn import_abr(s: &mut Session, p: &Value) -> Result<Value> {
         false,
         move |ctx| {
             ctx.progress(0.0, "Importing brushes");
-            let p = &params;
-            let (bytes, stem) = file_bytes_limited(p, cmd, ".abr file", MAX_ABR_FILE_BYTES)?;
-            let group = match p.get("group") {
-                Some(v) => v.as_str().map(str::trim).filter(|g| !g.is_empty()).ok_or_else(|| bad(cmd, "`group` must be a non-empty string"))?.to_string(),
-                None if !stem.is_empty() => stem,
-                None => "Imported Brushes".to_string(),
-            };
+            let (bytes, stem) = file_bytes_limited(&params, cmd, file, max_bytes)?;
+            let group = brush_group(&params, cmd, &stem)?;
             ctx.check()?;
             let imp = ctx
-                .stage(0.05, 1.0, "Importing brushes", |ctl| photocraft_io::abr_map::read_abr_with(&bytes, &group, ctl))
+                .stage(0.05, 1.0, "Importing brushes", |ctl| read(&bytes, &group, ctl))
                 .map_err(|e| if ctx.cancelled() { EngineError::Cancelled } else { bad(cmd, e) })?;
             Ok((group, imp))
         },
-        move |s, (group, imp)| add_abr_presets(s, &params_apply, group, imp),
+        move |s, (group, imp)| add_presets(s, cmd, &params_apply, group, imp),
     )
+}
+
+/// The group an import lands in: `group` when given, else the file's name, else "Imported Brushes".
+fn brush_group(p: &Value, cmd: &str, stem: &str) -> Result<String> {
+    Ok(match p.get("group") {
+        Some(v) => v.as_str().map(str::trim).filter(|g| !g.is_empty()).ok_or_else(|| bad(cmd, "`group` must be a non-empty string"))?.to_string(),
+        None if !stem.is_empty() => stem.to_string(),
+        None => "Imported Brushes".to_string(),
+    })
 }
 
 /// `name`, or `name (2)`, `name (3)`… when `taken` says it is in use.
@@ -150,7 +183,7 @@ fn free_group(name: &str, taken: impl Fn(&str) -> bool) -> String {
     (2..=u32::MAX).map(|i| format!("{name} ({i})")).find(|g| !taken(g)).unwrap_or_else(|| name.to_string())
 }
 
-fn add_abr_presets(s: &mut Session, p: &Value, group: String, imp: photocraft_io::abr_map::AbrImport) -> Result<Value> {
+fn add_presets(s: &mut Session, cmd: &str, p: &Value, group: String, imp: photocraft_io::abr_map::AbrImport) -> Result<Value> {
     // A file whose name matches a group already in the library becomes a new group beside it, as
     // in Photoshop, unless `replace` asks to drop that group's own presets first: the group name
     // is only the file name, and the library is outside document history (#10640).
@@ -176,7 +209,7 @@ fn add_abr_presets(s: &mut Session, p: &Value, group: String, imp: photocraft_io
         && let Some(pr) = photocraft_paint::presets::find(&s.tools.presets, first)
     {
         let mut b = pr.brush.clone().picked_over(&s.tools.brush);
-        s.load_brush_tips(&mut b).map_err(|e| bad("brush.presets.importAbr", e))?;
+        s.load_brush_tips(&mut b).map_err(|e| bad(cmd, e))?;
         s.tools.brush = b;
         s.tools.brush_changed();
     }
@@ -287,6 +320,16 @@ pub fn specs() -> Vec<CommandSpec> {
             params: r##"{"path":".abr file"?,"data":base64 bytes?,"group":string?=file name,"replace":bool=false (first delete the non-built-in presets of a group of the same name; false imports beside it as <group> (2)),"select":bool=false (make the first imported preset current)} → {group, imported, count, folders (nested folders kept from the file), version, warnings}"##,
             enabled: always,
             run: import_abr,
+            journal: true,
+        },
+        CommandSpec {
+            id: "brush.presets.importBrushset",
+            label: "Import Procreate Brushes…",
+            menu: &[],
+            shortcut: None,
+            params: r##"{"path":".brush or .brushset file"?,"data":base64 bytes?,"group":string?=file name,"replace":bool=false (first delete the non-built-in presets of a group of the same name; false imports beside it as <group> (2)),"select":bool=false (make the first imported preset current)} → {group, imported, count, folders (0: a Procreate set has none), version (the Procreate settings version), warnings}"##,
+            enabled: always,
+            run: import_brushset,
             journal: true,
         },
         CommandSpec {
@@ -507,6 +550,84 @@ mod tests {
         let r = s.execute("brush.presets.importAbr", json!({"path": path.to_string_lossy()})).unwrap();
         assert_eq!((r["group"].as_str(), r["imported"][0].as_str(), r["version"].as_u64()), (Some("My Set"), Some("Speckle"), Some(6)));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A Procreate set (a brush with a shape of its own and one that names Procreate's) imports
+    /// as a group, reports the stand-in and paints; a single `.brush` file does the same. From a
+    /// file on disk the group is its name.
+    #[test]
+    fn procreate_brushes_import_as_a_group_and_paint() {
+        use photocraft_io::brushset::testgen::{Brush, Setting, stamp_png};
+        use photocraft_paint::TipShape;
+        let hard = |name: &str| {
+            Brush::new(&[
+                ("name", Setting::Text(name.into())),
+                ("bundledShapePath", Setting::Text("Brush-Preset-Hard.png".into())),
+                ("maxSize", Setting::Num(0.1)),
+                ("dynamicsPressureSize", Setting::Num(0.5)),
+            ])
+        };
+        let stamped = Brush::new(&[("name", Setting::Text("Leaf".into())), ("maxSize", Setting::Num(0.1)), ("plotSpacing", Setting::Num(1.0))])
+            .with_shape(stamp_png(24, 24));
+        let set = Brush::set("Kit", &[("aaaa", &stamped), ("bbbb", &hard("Ink"))], false);
+        let mut s = Session::new();
+        let before = s.tools.presets.len();
+        let r = s.execute("brush.presets.importBrushset", json!({ "data": photocraft_paint::tile::b64_encode(&set), "group": "Kit", "select": true })).unwrap();
+        assert_eq!((r["count"].as_u64(), r["folders"].as_u64(), r["version"].as_u64()), (Some(2), Some(0), Some(0)));
+        assert_eq!(r["imported"], json!(["Leaf", "Ink"]));
+        assert_eq!(r["warnings"].as_array().map(Vec::len), Some(1), "the bundled shape is reported once");
+        assert_eq!(s.tools.presets.len(), before + 2);
+        assert!(s.tools.presets.iter().filter(|p| p.group == "Kit").all(|p| !p.builtin));
+        // The first imported brush is current: its own shape, 25 px.
+        assert!(matches!(s.tools.brush.tip, TipShape::Sampled(_)));
+        assert!((s.tools.brush.size - 25.0).abs() < 1e-6, "{}", s.tools.brush.size);
+        let ink = photocraft_paint::presets::find(&s.tools.presets, "Ink").unwrap();
+        assert_eq!((ink.brush.hardness, ink.brush.shape_dynamics.size.minimum), (1.0, 0.5));
+        // Both paint: the shape leaves stamps a diameter apart (25 px, so nothing between them),
+        // the round tip a continuous line.
+        s.execute("file.new", json!({ "width": 64, "height": 64 })).unwrap();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        let layer = s.active().unwrap().active_layer.unwrap();
+        s.execute("paint.stroke", json!({ "points": [[5, 20], [60, 20]], "preset": "Leaf" })).unwrap();
+        s.execute("paint.stroke", json!({ "points": [[5, 40], [60, 40]], "preset": "Ink" })).unwrap();
+        let alpha = |s: &Session, x, y| {
+            let d = s.active().unwrap();
+            d.doc.layer(layer).unwrap().surface().unwrap().pixel(x, y)[3]
+        };
+        assert_eq!((alpha(&s, 5, 60), alpha(&s, 5, 3)), (0.0, 0.0), "an empty layer above the background, away from both lines");
+        assert!((alpha(&s, 5, 20), alpha(&s, 23, 20), alpha(&s, 41, 20)) == (1.0, 1.0, 1.0), "the stamps, 73 % of the size apart (Procreate's spacing 1.0)");
+        assert!((alpha(&s, 14, 20), alpha(&s, 32, 20)) == (0.0, 0.0), "nothing between the stamps");
+        assert!((alpha(&s, 30, 30), alpha(&s, 30, 40), alpha(&s, 30, 52)) == (1.0, 1.0, 0.996_078_43), "the round tip is one 25 px line, soft only at its rim");
+        assert!((alpha(&s, 30, 24), alpha(&s, 30, 56)) == (0.0, 0.0));
+        // Re-importing with `replace` swaps the group's brushes.
+        s.execute("brush.presets.importBrushset", json!({ "data": photocraft_paint::tile::b64_encode(&set), "group": "Kit", "replace": true })).unwrap();
+        assert_eq!(s.tools.presets.len(), before + 2);
+        // From files on disk: the group is the file's name, for a set and for a single brush.
+        let dir = std::env::temp_dir().join(format!("pc-brushset-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("My Set.brushset"), &set).unwrap();
+        std::fs::write(dir.join("Solo.brush"), stamped.file()).unwrap();
+        for (file, group, count) in [("My Set.brushset", "My Set", 2), ("Solo.brush", "Solo", 1)] {
+            let r = s.execute("brush.presets.importBrushset", json!({ "path": dir.join(file).to_string_lossy() })).unwrap();
+            assert_eq!((r["group"].as_str(), r["count"].as_u64()), (Some(group), Some(count)));
+        }
+        std::fs::remove_dir_all(&dir).ok();
+        // What isn't a Procreate brush file fails, adding nothing.
+        let n = s.tools.presets.len();
+        for p in [
+            json!({}),
+            json!({ "path": "" }),
+            json!({ "data": "%%%not base64" }),
+            json!({ "data": photocraft_paint::tile::b64_encode(b"PK\x03\x04 and nothing like it") }),
+            json!({ "data": photocraft_paint::tile::b64_encode(&stamp_png(8, 8)) }),
+            json!({ "data": photocraft_paint::tile::b64_encode(&set), "group": "  " }),
+        ] {
+            let err = s.execute("brush.presets.importBrushset", p.clone()).unwrap_err().to_string();
+            assert!(!err.is_empty(), "{p}");
+        }
+        assert_eq!(s.tools.presets.len(), n);
+        let corrupt = s.execute("brush.presets.importBrushset", json!({ "data": photocraft_paint::tile::b64_encode(&set[..set.len() / 2]) })).unwrap_err();
+        assert!(corrupt.to_string().contains("not a Procreate brush file"), "{corrupt}");
     }
 
     /// Importing a file named like an existing group keeps that group's brushes, edited or moved

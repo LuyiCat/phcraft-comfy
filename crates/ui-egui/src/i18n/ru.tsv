@@ -860,7 +860,7 @@
 	Additional plugins folder	Дополнительная папка плагинов
 	Install Plug-in…	Установить плагин…
 	Export Presets	Экспортировать наборы
-	Import brushes (.abr)	Импортировать кисти (.abr)
+	Import brushes (.abr, .brushset, .brush)	Импортировать кисти (.abr, .brushset, .brush)
 	Migrate Presets	Перенести наборы
 	Thumbnail size (smallest: list)	Размер миниатюр (минимальный: список)
 	Reset GPU Backend	Сбросить GPU-бэкенд
@@ -1206,7 +1206,7 @@
 	Rename Brush…	Переименовать кисть…
 	Delete Brush	Удалить кисть
 	Import Brushes…	Импортировать кисти…
-	Import Brushes… (.abr or image)	Импортировать кисти… (.abr или изображение)
+	Import Brushes… (.abr, .brushset, .brush or image)	Импортировать кисти… (.abr, .brushset, .brush или изображение)
 	Import Brush from Image…	Импортировать кисть из изображения…
 	Gradient Preset Options	Параметры наборов градиентов
 	Import .GRD	Импортировать .GRD

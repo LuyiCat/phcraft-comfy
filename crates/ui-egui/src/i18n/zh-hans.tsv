@@ -1349,7 +1349,7 @@
 	Gradient Preset Options	渐变预设选项
 	Import .GRD	导入 .GRD
 	Choose a gradient file (.grd).	请选择渐变文件 (.grd)。
-	Import brushes (.abr)	导入画笔（.abr）
+	Import brushes (.abr, .brushset, .brush)	导入画笔（.abr、.brushset、.brush）
 	Import Presets	导入预设
 	Imported	已导入
 	Indent First	首行缩进
@@ -2261,7 +2261,7 @@
 	Expand group  (⌥-click: all groups)	展开组  (⌥-单击：所有组)
 	Fade steps	渐隐步数
 	Hide the layer's effects  (⌥-click: all layers)	隐藏图层效果  (⌥-单击：所有图层)
-	Import Brushes… (.abr or image)	导入画笔… (.abr 或图像)
+	Import Brushes… (.abr, .brushset, .brush or image)	导入画笔… (.abr, .brushset, .brush 或图像)
 	Import Brush from Image…	从图像导入画笔…
 	Move Group Down	向下移动组
 	Move Group Up	向上移动组
@@ -3305,3 +3305,11 @@ smartSvg	AI/PDF/EPS contents will be edited as SVG. Saving replaces the embedded
 	Chinese fonts	中文字体
 	Japanese fonts	日文字体
 	Korean fonts	韩文字体
+@plural	The brush group “{group}” already has {n} brush of yours.|The brush group “{group}” already has {n} brushes of yours.	画笔组“{group}”中已有 {n} 个你的画笔。
+@plural	The gradient group “{group}” already exists ({n} gradient).|The gradient group “{group}” already exists ({n} gradients).	渐变组“{group}”已存在（{n} 个渐变）。
+	Import as New Group	导入为新组
+	Import as New Group keeps “{group}” and adds the file as a new group beside it.	“导入为新组”保留“{group}”，并把文件作为新组添加在它旁边。
+	Replace deletes everything in “{group}” first, including presets you edited or moved there. This can't be undone.	“替换”会先删除“{group}”中的全部内容，包括你在其中编辑或移入的预设。此操作无法撤销。
+	Answer the open import question first, then import this file again.	请先回答已打开的导入询问，然后再次导入此文件。
+	No import is waiting. Import the file again.	没有等待中的导入。请重新导入该文件。
+	Import Gradients	导入渐变
