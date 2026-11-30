@@ -15,6 +15,27 @@ use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, PoisonError};
 
+/// MediaStore.Files uses the singular `file` collection URI. Xiaomi's Android 16 provider
+/// rejects the plural `files` path, which prevents listing, reading and thumbnail requests.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) fn media_store_file_uri(id: Option<i64>) -> String {
+    match id {
+        Some(id) => format!("content://media/external/file/{id}"),
+        None => "content://media/external/file".to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod media_store_uri_tests {
+    use super::media_store_file_uri;
+
+    #[test]
+    fn uses_the_supported_singular_collection_uri() {
+        assert_eq!(media_store_file_uri(None), "content://media/external/file");
+        assert_eq!(media_store_file_uri(Some(42)), "content://media/external/file/42");
+    }
+}
+
 /// One image the system indexed: a photo, a downloaded JPEG, or a camera RAW (an `image/*`
 /// MIME in MediaStore, whatever the extension).
 #[derive(Clone, Debug, PartialEq, Eq)]

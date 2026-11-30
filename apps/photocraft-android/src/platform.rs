@@ -125,7 +125,7 @@ pub struct MediaRow {
 pub fn query_media_images() -> Result<Vec<MediaRow>, String> {
     with_activity(|env, activity| {
         let resolver = content_resolver(env, activity)?;
-        let uri = parse_uri(env, "content://media/external/files")?;
+        let uri = parse_uri(env, &crate::gallery::media_store_file_uri(None))?;
         let projection = string_array(env, &["_id", "_display_name", "mime_type", "_size", "date_modified"])?;
         let selection = env.new_string("(media_type=? OR mime_type LIKE ?)")?;
         let args = string_array(env, &["1", "image/%"])?;
@@ -211,7 +211,7 @@ pub fn read_media_bytes(id: i64) -> Result<Vec<u8>, String> {
     const MAX: usize = 1_500_000_000;
     let read = with_activity(|env, activity| {
         let resolver = content_resolver(env, activity)?;
-        let uri = parse_uri(env, &format!("content://media/external/files/{id}"))?;
+        let uri = parse_uri(env, &crate::gallery::media_store_file_uri(Some(id)))?;
         let stream = env
             .call_method(
                 &resolver,
@@ -257,7 +257,7 @@ pub fn media_thumbnail(id: i64, max: u32) -> Option<(u32, u32, Vec<u8>)> {
     }
     with_activity(|env, activity| {
         let resolver = content_resolver(env, activity)?;
-        let uri = parse_uri(env, &format!("content://media/external/files/{id}"))?;
+        let uri = parse_uri(env, &crate::gallery::media_store_file_uri(Some(id)))?;
         let size = env.new_object(
             jni::jni_str!("android/util/Size"),
             jni::jni_sig!("(II)V"),
