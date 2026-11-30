@@ -30,7 +30,7 @@ use crate::photo_util::par_rows;
 const REF_STEP: f32 = 0.125;
 /// The filter runs on a copy at most this many pixels across; the change it makes is brought back
 /// to full size by a guided upsampling, so a preview and the full image agree.
-const WORK_SIDE: usize = 1600;
+pub(super) const WORK_SIDE: u32 = 1600;
 /// Knots of the strength curves over the surroundings' place in the image range (0 … 1).
 const KNOTS: usize = 5;
 
@@ -348,7 +348,7 @@ pub(crate) fn apply(px: &mut [[f32; 4]], w: usize, h: usize, shadows: f32, highl
     const FLOOR: f32 = 1.0 / 65536.0;
     let u = Plane { w, h, v: px.iter().map(|q| (luma([0, 1, 2].map(|c| enc.decode(q[c]))).max(0.0) + FLOOR).log2()).collect() };
     // The filter on a copy at most WORK_SIDE across (box-averaged in log).
-    let f = w.max(h).div_ceil(WORK_SIDE).max(1);
+    let f = w.max(h).div_ceil(WORK_SIDE as usize).max(1);
     let small = if f == 1 { Plane { w, h, v: u.v.clone() } } else { shrink(&u, f) };
     let mut o = Plane { w: small.w, h: small.h, v: small.v.clone() };
     if highlights != 0.0 {

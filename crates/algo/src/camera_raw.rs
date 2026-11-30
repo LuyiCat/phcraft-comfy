@@ -673,6 +673,39 @@ pub fn white_balance_gains(temperature: f32, tint: f32) -> [f32; 3] {
     [1.0 + 0.35 * t, 1.0 - 0.25 * tn, 1.0 - 0.35 * t]
 }
 
+/// Peak scratch space of the enabled stages, excluding the RGBA buffer.
+pub fn develop_scratch_bytes(w: u32, h: u32, p: &CameraRaw) -> u64 {
+    let pixels = |step| u64::from(w.div_ceil(step)) * u64::from(h.div_ceil(step));
+    let full = pixels(1);
+    let reduced = |side| pixels(w.max(h).div_ceil(side).max(1));
+    // Stages release their scratch before the next one starts. Dehaze and the local tone
+    // pyramid work on reduced images, while noise reduction can need full-size planes.
+    let dehaze = if p.dehaze != 0.0 { 96 * reduced(768) } else { 0 };
+    let local_tone = if p.shadows != 0.0 || p.highlights != 0.0 { 8 * full + 52 * reduced(local_tone::WORK_SIDE) } else { 0 };
+    let clarity = if p.clarity != 0.0 {
+        let radius = ((w.max(h) as f32 * 0.02) as u32).max(3);
+        12 * full + 48 * pixels((radius / 8).clamp(1, 8))
+    } else {
+        0
+    };
+    let tone = if p.texture != 0.0 {
+        (24 + 4 * u64::from(p.clarity != 0.0)) * full
+    } else if p.contrast != 0.0 {
+        8 * full
+    } else {
+        0
+    };
+    let points = if p.whites != 0.0 || p.blacks != 0.0 { 52 * reduced(256) } else { 0 };
+    let detail = if p.noise_luminance > 0.0 {
+        56 * full
+    } else if p.noise_color > 0.0 || p.sharpen_amount > 0.0 {
+        32 * full
+    } else {
+        0
+    };
+    dehaze.max(local_tone).max(clarity).max(tone).max(points).max(detail)
+}
+
 /// Runs the Camera Raw pipeline on straight RGBA pixels (`w × h`, display-encoded RGB).
 /// `float` keeps values above 1 (32-bit documents).
 pub fn develop(px: &mut [[f32; 4]], w: usize, h: usize, p: &CameraRaw, float: bool) {

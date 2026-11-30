@@ -12,12 +12,13 @@ use photocraft_algo::lens::{self, EdgeMode, LensCorrection};
 use photocraft_algo::transform::Interp;
 use photocraft_algo::wideangle::{self, WideAngle};
 use photocraft_color::{ColorMode, SampleType};
-use photocraft_doc::{Document, Layer, LayerContent, LayerId, SmartFilter};
+use photocraft_doc::{Document, LayerContent, LayerId, SmartFilter};
 use photocraft_geom::Rect;
 use photocraft_raster::{Surface, from_rgba_into};
 use serde_json::{Value, json};
 
 use crate::commands::CommandSpec;
+use crate::jobs::JobCtx;
 use crate::photo_cmds::Stopwatch;
 use crate::{EngineError, Result, Session};
 
@@ -160,10 +161,10 @@ pub fn raw_params(cmd: &str, p: &Value) -> Result<CameraRaw> {
 
 // ---------- pixels ----------
 
-/// Largest area Camera Raw develops in one pass. The pipeline holds the whole region as RGBA
-/// f32 plus the source and result planes (≥ 48 bytes per pixel), so beyond this a document
-/// is refused with an error rather than attempted (#962).
+/// Largest area Camera Raw develops. Image-wide stages need a full-resolution working buffer.
 pub const MAX_RAW_PIXELS: u64 = 400_000_000;
+
+const RAW_BAND_PIXELS: usize = 256 * 1024;
 
 /// The number of pixels in `area` if Camera Raw can develop it in one pass.
 fn raw_pixels(area: Rect) -> Option<usize> {
@@ -171,102 +172,110 @@ fn raw_pixels(area: Rect) -> Option<usize> {
     (n <= MAX_RAW_PIXELS).then(|| usize::try_from(n).ok()).flatten()
 }
 
-fn rgba_region(surf: &Surface, area: Rect, len: usize) -> Vec<[f32; 4]> {
-    let mut v = vec![[0.0f32; 4]; len];
-    surf.read_rgba_into(area, &mut v);
-    v
-}
-
 /// Camera Raw on a surface over `area` (RGB / Gray via RGBA, at the surface's depth).
-///
-/// An area above [`MAX_RAW_PIXELS`] is returned unchanged: the command rejects it with an
-/// error first, and this keeps the preview and Smart Filter paths from overflowing.
-pub fn camera_raw_surface(surf: &Surface, area: Rect, p: &CameraRaw) -> Surface {
-    let area = area.intersect(&surf.content_bounds().union(&area));
+pub fn camera_raw_surface(surf: &Surface, area: Rect, p: &CameraRaw, ctx: &JobCtx) -> Result<Surface> {
     if area.is_empty() || p.is_identity() {
-        return surf.clone();
+        return Ok(surf.clone());
     }
-    let Some(len) = raw_pixels(area) else { return surf.clone() };
+    let len = raw_pixels(area).ok_or_else(|| raw_area_error(area))?;
     let fmt = surf.format();
     let (w, h) = (area.width() as usize, area.height() as usize);
-    let mut px = rgba_region(surf, area, len);
-    camera_raw::develop(&mut px, w, h, p, fmt.sample == SampleType::F32);
-    // The developed pixels convert and land band by band, not as whole-region planes: a band
-    // buffer is megabytes, where the whole-region source copy and its converted twin were a
-    // quarter gigabyte each at 15 MP, and the ~1 GB peak is what a tablet's memory ceiling
-    // refused ("not enough memory"). The developed `px` still holds the whole region — the
-    // pipeline's spatial passes are whole-image — so this halves the peak, not the floor.
+    let band_rows = (RAW_BAND_PIXELS / w).clamp(1, h.min(128));
+    let band_pixels = w * band_rows;
+    let independent = p.can_develop_in_bands();
+    let develop_pixels = if independent { band_pixels } else { len };
+    let rgba_bytes = develop_pixels as u64 * 16;
+    let develop_height = if independent { band_rows } else { h };
+    let develop_bytes = rgba_bytes.saturating_add(camera_raw::develop_scratch_bytes(area.width(), develop_height as u32, p));
+    let output_bytes = area.tile_count().saturating_mul((photocraft_geom::TILE_SIZE as u64).pow(2) * fmt.bytes_per_pixel() as u64);
+    let write_bytes = output_bytes.saturating_add(band_pixels as u64 * fmt.channels() as u64 * 4);
+    let working_bytes = if independent { develop_bytes.saturating_add(write_bytes) } else { develop_bytes.max(rgba_bytes.saturating_add(write_bytes)) };
+    let _working = photocraft_raster::memory::try_reserve_operation(working_bytes).map_err(EngineError::Other)?;
+    ctx.check()?;
+
+    let float = fmt.sample == SampleType::F32;
+    let mut px = Vec::new();
+    px.try_reserve_exact(develop_pixels).map_err(|_| photocraft_raster::AllocationError::NotEnoughMemory { bytes: rgba_bytes as usize })?;
+    if !independent {
+        px.resize(len, [0.0; 4]);
+        surf.read_rgba_into(area, &mut px);
+        ctx.check()?;
+        camera_raw::develop(&mut px, w, h, p, float);
+    }
     let n = fmt.channels();
     let mut out = surf.clone();
-    const BAND_ROWS: usize = 128;
-    let mut band = Vec::new();
-    let mut alpha = Vec::new();
-    let mut y = 0usize;
-    while y < h {
-        let rows = BAND_ROWS.min(h - y);
+    let mut band = vec![0.0; band_pixels * n];
+    let start = if independent { 0.0 } else { 0.8 };
+    for y in (0..h).step_by(band_rows) {
+        ctx.check()?;
+        ctx.progress(start + (1.0 - start) * y as f32 / h as f32, "");
+        let rows = band_rows.min(h - y);
         let band_area = Rect::from_xywh(area.x0, area.y0 + y as i32, area.width(), rows as u32);
-        // Only alpha needs the source back: every colour channel comes from `px`.
-        if fmt.alpha {
-            surf.read_region_into(band_area, &mut alpha);
+        let developed = if independent {
+            px.resize(rows * w, [0.0; 4]);
+            surf.read_rgba_into(band_area, &mut px);
+            camera_raw::develop(&mut px, w, rows, p, float);
+            &px[..]
+        } else {
+            &px[y * w..(y + rows) * w]
+        };
+        let band = &mut band[..developed.len() * n];
+        for (q, out) in developed.iter().zip(band.chunks_exact_mut(n)) {
+            from_rgba_into(&fmt, *q, out);
         }
-        band.clear();
-        for (i, q) in px[y * w..(y + rows) * w].iter().enumerate() {
-            let mut o = [0.0f32; 4];
-            from_rgba_into(&fmt, *q, &mut o);
-            if fmt.alpha {
-                // Alpha is untouched.
-                o[n - 1] = alpha[i * n + n - 1];
-            }
-            band.extend_from_slice(&o[..n]);
-        }
-        out.write_region(band_area, &band);
-        y += rows;
+        out.try_write_region(band_area, band)?;
     }
+    ctx.check()?;
     out.prune();
-    out
+    Ok(out)
+}
+
+fn raw_area_error(area: Rect) -> EngineError {
+    bad(RAW, format!("the image is too large for Camera Raw ({}×{} px; max {} megapixels)", area.width(), area.height(), MAX_RAW_PIXELS / 1_000_000))
 }
 
 /// Mixes `new` over `old` by the selection's coverage.
-fn mix_by_selection(old: &Surface, new: &Surface, sel: &Surface) -> Surface {
-    let area = old.content_bounds().union(&new.content_bounds());
-    let fmt = new.format();
+fn mix_by_selection(old: &Surface, mut out: Surface, sel: &Surface, ctx: &JobCtx) -> Result<Surface> {
+    let area = old.content_bounds().union(&out.content_bounds());
+    let fmt = out.format();
     let old = if old.format() == fmt { old.clone() } else { old.convert(fmt) };
-    let mut out = new.clone();
-    if area.is_empty() {
-        return out;
-    }
     let n = fmt.channels();
-    let (o, w) = (old.read_region(area), new.read_region(area));
-    let aw = area.width() as usize;
-    let mut r = vec![0.0f32; o.len()];
-    for (i, ((op, np), rp)) in o.chunks_exact(n).zip(w.chunks_exact(n)).zip(r.chunks_exact_mut(n)).enumerate() {
-        let k = sel.sample_channel(area.x0 + (i % aw) as i32, area.y0 + (i / aw) as i32, 0).clamp(0.0, 1.0);
-        if !fmt.alpha {
-            for c in 0..n {
-                rp[c] = op[c] + (np[c] - op[c]) * k;
+    let (mut original, mut filtered, mut coverage) = (Vec::new(), Vec::new(), Vec::new());
+    for tile in area.tiles() {
+        ctx.check()?;
+        let region = tile.rect().intersect(&area);
+        old.read_region_into(region, &mut original);
+        out.read_region_into(region, &mut filtered);
+        sel.read_region_into(region, &mut coverage);
+        for ((op, np), mask) in original.chunks_exact(n).zip(filtered.chunks_exact_mut(n)).zip(coverage.chunks_exact(sel.channels())) {
+            let k = mask[0].clamp(0.0, 1.0);
+            if !fmt.alpha {
+                for c in 0..n {
+                    np[c] = op[c] + (np[c] - op[c]) * k;
+                }
+                continue;
             }
-            continue;
+            let a = n - 1;
+            let alpha = op[a] + (np[a] - op[a]) * k;
+            for c in 0..a {
+                let pm = op[c] * op[a] + (np[c] * np[a] - op[c] * op[a]) * k;
+                np[c] = if alpha > 0.0 { pm / alpha } else { 0.0 };
+            }
+            np[a] = alpha;
         }
-        let a = n - 1;
-        let oa = op[a] + (np[a] - op[a]) * k;
-        rp[a] = oa;
-        for c in 0..a {
-            let pm = op[c] * op[a] + (np[c] * np[a] - op[c] * op[a]) * k;
-            rp[c] = if oa > 0.0 { pm / oa } else { 0.0 };
-        }
+        out.try_write_region(region, &filtered)?;
     }
-    out.write_region(area, &r);
     out.prune();
-    out
+    Ok(out)
 }
 
 /// Smart-filter hook: re-applies a stored filter of this module (`None` for other ids).
-pub fn apply_to_surface(id: &str, params: &Value, surf: &Surface, canvas: Rect) -> Option<Surface> {
+pub fn apply_to_surface(id: &str, params: &Value, surf: &Surface, canvas: Rect, ctx: &JobCtx) -> Result<Option<Surface>> {
     match id {
-        LENS => Some(lens::correct(surf, canvas, &lens_params(id, params, canvas, None).ok()?)),
-        WIDE => Some(wideangle::apply(surf, canvas, &wide_params(id, params, None).ok()?, Interp::Bicubic)),
-        RAW => Some(camera_raw_surface(surf, canvas, &raw_params(id, params).ok()?)),
-        _ => None,
+        LENS => Ok(lens_params(id, params, canvas, None).ok().map(|p| lens::correct(surf, canvas, &p))),
+        WIDE => Ok(wide_params(id, params, None).ok().map(|p| wideangle::apply(surf, canvas, &p, Interp::Bicubic))),
+        RAW => raw_params(id, params).ok().map(|p| camera_raw_surface(surf, canvas, &p, ctx)).transpose(),
+        _ => Ok(None),
     }
 }
 
@@ -301,16 +310,26 @@ fn raw_enabled(s: &Session) -> std::result::Result<(), String> {
 
 /// Runs `f` on the target layer (pixel layer edited in place inside the selection; smart object
 /// gets a smart filter with `stored` params).
-fn run_filter(s: &mut Session, cmd: &str, label: &str, p: &Value, stored: Value, float_bg: bool, f: &dyn Fn(&Surface, Rect) -> Surface) -> Result<LayerId> {
-    let state = s.active().ok_or(EngineError::NoDocument)?;
-    let _working = photocraft_raster::memory::try_reserve_operation(state.doc.size.area().saturating_mul(64)).map_err(EngineError::Other)?;
+fn run_filter(
+    s: &mut Session,
+    (cmd, label): (&'static str, &'static str),
+    p: &Value,
+    mut stored: Value,
+    float_bg: bool,
+    f: impl FnOnce(&Surface, Rect, &JobCtx) -> Result<Surface> + Send + 'static,
+    finish: impl FnOnce(LayerId) -> Value + Send + 'static,
+) -> Result<Value> {
     let id = target(s, p)?;
     let colors = crate::color_channels::target(s, p)?.is_some();
-    let mut stored = stored;
     if let Value::Object(m) = &mut stored {
         m.remove("layer");
     }
-    s.edit(label, |doc: &mut Document, _| {
+    let reserve_generic_working_set = cmd != RAW;
+    let operation = move |doc: &mut Document, ctx: &JobCtx| {
+        let _working = reserve_generic_working_set
+            .then(|| photocraft_raster::memory::try_reserve_operation(doc.size.area().saturating_mul(64)).map_err(EngineError::Other))
+            .transpose()?;
+        ctx.check()?;
         let canvas = doc.bounds();
         let selection = doc.selection.clone();
         let locks = doc.effective_locks(id);
@@ -322,7 +341,7 @@ fn run_filter(s: &mut Session, cmd: &str, label: &str, p: &Value, stored: Value,
         }
         if let LayerContent::Smart(_) = l.content {
             let sf = SmartFilter { command: cmd.to_string(), params: stored.clone(), blend: photocraft_color::BlendMode::Normal, opacity: 1.0, visible: true };
-            return crate::smart_cmds::add_smart_filter(doc, id, sf, selection.as_ref());
+            return crate::smart_cmds::add_smart_filter_in(doc, id, sf, selection.as_ref(), ctx);
         }
         // A Background layer gains transparency when the edge mode exposes it (as in Photoshop).
         if float_bg && background && !colors {
@@ -333,14 +352,19 @@ fn run_filter(s: &mut Session, cmd: &str, label: &str, p: &Value, stored: Value,
         let LayerContent::Raster(surf) = &mut l.content else {
             return Err(EngineError::Other(format!("{label} needs a pixel layer")));
         };
-        let out = f(surf, canvas);
+        let out = f(surf, canvas, ctx)?;
         *surf = match &selection {
-            Some(sel) => mix_by_selection(surf, &out, sel),
+            Some(sel) => mix_by_selection(surf, out, sel, ctx)?,
             None => out,
         };
         Ok(())
-    })?;
-    Ok(id)
+    };
+    if reserve_generic_working_set {
+        s.edit(label, |doc, _| operation(doc, &JobCtx::new()))?;
+        Ok(finish(id))
+    } else {
+        crate::jobs::edit_job(s, label, move |doc, _, ctx| operation(doc, ctx), move |()| finish(id))
+    }
 }
 
 fn lens_correction(s: &mut Session, p: &Value) -> Result<Value> {
@@ -350,9 +374,16 @@ fn lens_correction(s: &mut Session, p: &Value) -> Result<Value> {
     let lc = lens_params(LENS, p, frame, info.as_ref())?;
     let stored = resolved_lens_params(p, &lc, profile_focal(LENS, p, info.as_ref())?);
     let t0 = Stopwatch::start();
-    let id =
-        run_filter(s, LENS, "Lens Correction", p, stored.clone(), matches!(lc.edge, EdgeMode::Transparency), &|surf, canvas| lens::correct(surf, canvas, &lc))?;
-    Ok(json!({"layer": id.0, "profile": lc.profile.as_ref().map(|p| p.name.clone()), "angle": lc.angle, "scale": lc.scale, "params": stored, "ms": t0.ms()}))
+    let report = json!({"profile": lc.profile.as_ref().map(|p| p.name.clone()), "angle": lc.angle, "scale": lc.scale, "params": stored});
+    run_filter(
+        s,
+        (LENS, "Lens Correction"),
+        p,
+        stored,
+        matches!(lc.edge, EdgeMode::Transparency),
+        move |surf, canvas, _| Ok(lens::correct(surf, canvas, &lc)),
+        move |id| filter_report(report, id, t0),
+    )
 }
 
 fn adaptive_wide_angle(s: &mut Session, p: &Value) -> Result<Value> {
@@ -368,33 +399,46 @@ fn adaptive_wide_angle(s: &mut Session, p: &Value) -> Result<Value> {
         stored["layer"] = l.clone();
     }
     let interp = Interp::parse(p.get("interpolation").and_then(Value::as_str).unwrap_or("bicubic"));
-    let id = run_filter(s, WIDE, "Adaptive Wide Angle", p, stored.clone(), true, &|surf, canvas| {
-        let tris = mesh.triangles();
-        if canvas == frame {
-            photocraft_algo::warp::warp_triangles(surf, canvas, &mesh.verts, &tris, interp)
-        } else {
-            wideangle::apply(surf, canvas, &wa, interp)
-        }
-    })?;
     let model = match cam.model {
         wideangle::WideModel::Fisheye => "fisheye",
         wideangle::WideModel::Perspective => "perspective",
         wideangle::WideModel::FullSpherical => "fullSpherical",
         wideangle::WideModel::Auto => "auto",
     };
-    if let Some(m) = stored.as_object_mut() {
+    let mut report_params = stored.clone();
+    if let Some(m) = report_params.as_object_mut() {
         m.remove("layer");
     }
-    Ok(json!({
-        "layer": id.0,
+    let report = json!({
         "model": model,
         "focalPx": cam.f,
         "constraints": wa.constraints.len(),
         "curves": mesh.curves,
         "residual": mesh.residual,
-        "params": stored,
-        "ms": t0.ms(),
-    }))
+        "params": report_params,
+    });
+    run_filter(
+        s,
+        (WIDE, "Adaptive Wide Angle"),
+        p,
+        stored,
+        true,
+        move |surf, canvas, _| {
+            let tris = mesh.triangles();
+            Ok(if canvas == frame {
+                photocraft_algo::warp::warp_triangles(surf, canvas, &mesh.verts, &tris, interp)
+            } else {
+                wideangle::apply(surf, canvas, &wa, interp)
+            })
+        },
+        move |id| filter_report(report, id, t0),
+    )
+}
+
+fn filter_report(mut report: Value, layer: LayerId, start: Stopwatch) -> Value {
+    report["layer"] = json!(layer.0);
+    report["ms"] = json!(start.ms());
+    report
 }
 
 /// The transfer curve Camera Raw decodes `doc`'s values with ([`CameraRaw::encoding_gamma`]):
@@ -422,22 +466,17 @@ fn camera_raw_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let cr = raw_params(RAW, p)?;
     // New settings are strict; stored Smart Filters re-apply through the lenient `raw_params`.
     cr.validate().map_err(|e| bad(RAW, e))?;
-    // The pixel path works on the canvas plus the layer's content in one buffer; a legal
-    // 65536×65536 canvas is 2^32 pixels, which overflowed the u32 size arithmetic (#962).
-    if !cr.is_identity() {
-        let d = s.active().ok_or(EngineError::NoDocument)?;
-        let id = target(s, p)?;
-        let area = d.doc.layer(id).and_then(Layer::surface).map_or(d.doc.bounds(), |sf| d.doc.bounds().union(&sf.content_bounds()));
-        if raw_pixels(area).is_none() {
-            return Err(bad(
-                RAW,
-                format!("the image is too large for Camera Raw ({}×{} px; max {} megapixels)", area.width(), area.height(), MAX_RAW_PIXELS / 1_000_000),
-            ));
-        }
-    }
     let t0 = Stopwatch::start();
-    let id = run_filter(s, RAW, "Camera Raw Filter", p, p.clone(), false, &|surf, canvas| camera_raw_surface(surf, canvas.union(&surf.content_bounds()), &cr))?;
-    Ok(json!({"layer": id.0, "identity": cr.is_identity(), "ms": t0.ms()}))
+    let identity = cr.is_identity();
+    run_filter(
+        s,
+        (RAW, "Camera Raw Filter"),
+        p,
+        p.clone(),
+        false,
+        move |surf, canvas, ctx| camera_raw_surface(surf, canvas.union(&surf.content_bounds()), &cr, ctx),
+        move |id| json!({"layer": id.0, "identity": identity, "ms": t0.ms()}),
+    )
 }
 
 fn lens_batch(s: &mut Session, p: &Value) -> Result<Value> {
@@ -604,7 +643,7 @@ mod tests {
             let d = s.active().unwrap();
             let LayerContent::Smart(sm) = &d.doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap().content else { panic!("smart") };
             let original = lens::correct(&src, frame, &lens_params(LENS, &p, frame, info.as_ref()).unwrap());
-            let rerender = apply_to_surface(LENS, &sm.smart_filters[0].params, &src, frame).unwrap();
+            let rerender = apply_to_surface(LENS, &sm.smart_filters[0].params, &src, frame, &JobCtx::new()).unwrap().unwrap();
             assert!(original == rerender, "re-render differs for {p}");
         }
     }
@@ -679,7 +718,7 @@ mod tests {
         assert!(s.execute(RAW, json!({"pointCurve": legacy_curve})).is_err(), "new curves are validated");
         // A curve an older editor saved must still re-apply as a Smart Filter.
         let surf = s.active().unwrap().doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().clone();
-        let stored = apply_to_surface(RAW, &json!({"pointCurve": legacy_curve, "exposure": 1.0}), &surf, Rect::new(0, 0, 120, 80));
+        let stored = apply_to_surface(RAW, &json!({"pointCurve": legacy_curve, "exposure": 1.0}), &surf, Rect::new(0, 0, 120, 80), &JobCtx::new()).unwrap();
         assert!(stored.is_some(), "a stored legacy curve must not drop the whole filter");
         // Smart filter.
         let mut s = session(8);
@@ -760,12 +799,12 @@ mod tests {
         let err = s.execute(RAW, json!({"exposure": 1})).unwrap_err();
         assert!(matches!(err, EngineError::BadParams { .. }), "{err}");
         assert!(err.to_string().contains("too large"), "{err}");
-        // The surface function itself never overflows either: an oversized area is left alone.
+        // The surface function also reports an oversized area before allocating.
         let d = s.active().unwrap();
         let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap();
         let cr = raw_params(RAW, &json!({"exposure": 1})).unwrap();
-        let out = camera_raw_surface(surf, Rect::from_xywh(0, 0, 65536, 65536), &cr);
-        assert_eq!(out.content_bounds(), surf.content_bounds());
+        let error = camera_raw_surface(surf, Rect::from_xywh(0, 0, 65536, 65536), &cr, &JobCtx::new()).unwrap_err();
+        assert!(matches!(error, EngineError::BadParams { .. }));
         // A normal document still develops.
         let mut s = session(8);
         s.execute(RAW, json!({"exposure": 1})).unwrap();

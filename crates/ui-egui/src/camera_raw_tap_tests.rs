@@ -2,9 +2,7 @@
 //! exercises. On Android, winit and egui-winit deliver one contact as a `Touch` event plus a
 //! synthesized pointer press in the same frame (and the pair again on release), and the shell
 //! runs `touch_twins::drop_twins` on the raw input before the frame; `finger_tap` replays that
-//! exact shape. The dialog draws as Foreground `egui::Area`s in the embedded-viewport mode the
-//! harness uses (the same branch a tablet takes), so a control that renders but never answers
-//! here is the on-device "cannot adjust, cannot OK, cannot save settings" bug.
+//! exact shape. The harness draws the same full-screen panel as the Android shell.
 
 use eframe::egui::{Event, Modifiers, PointerButton, Pos2, TouchDeviceId, TouchId, TouchPhase, pos2, vec2};
 use egui_kittest::Harness;
@@ -80,22 +78,34 @@ fn camera_raw_open(h: &mut Harness<'static, PhotocraftApp>) {
     assert!(h.ctx.memory(|m| m.area_rect(egui::Id::unique("camera-raw-dialog"))).is_none(), "the full-screen touch dialog is not a floating Area");
 }
 
-fn walk_ok(tap: fn(&mut Harness<'static, PhotocraftApp>, Pos2)) {
+fn walk_ok(tap: fn(&mut Harness<'static, PhotocraftApp>, Pos2), background: bool) {
     let mut h = harness();
+    h.state_mut().background_jobs = background;
     camera_raw_open(&mut h);
     // A finger drag moves the Exposure slider: the preview's settings differ from the defaults.
     // Two carry the label (the app's panel behind the modal), so take the rightmost — the
     // dialog's settings column.
     let slider = h.query_all_by_label("Exposure").map(|n| n.rect()).max_by_key(|r| r.left().to_bits()).expect("the dialog's Exposure slider");
     let track = slider.center();
-    finger_drag(&mut h, &[track, pos2(track.x + 60.0, track.y)]);
-    assert_ne!(h.state().camera_raw.as_ref().unwrap().params.exposure, 0.0, "the slider answered the drag");
+    finger_drag(&mut h, &[track, pos2(track.x - 60.0, track.y)]);
+    assert!(h.state().camera_raw.as_ref().unwrap().params.exposure < 0.0, "the slider answered the drag");
     // OK applies the filter and closes the dialog: one history step named for it.
     let ok = h.get_by_label("OK").rect().center();
     tap(&mut h, ok);
     assert!(h.state().camera_raw.is_none(), "OK answered the tap and closed the dialog");
-    let names: Vec<String> = h.state().session.active().map(|st| st.history.entries().to_vec()).unwrap_or_default();
+    if background {
+        let job = h.state().jobs.last_started.expect("the touch submits a background filter job");
+        h.state_mut().session.wait_job(job).unwrap();
+    }
+    assert_camera_raw_applied(&h);
+}
+
+fn assert_camera_raw_applied(h: &Harness<'_, PhotocraftApp>) {
+    let state = h.state().session.active().unwrap();
+    let names = state.history.entries();
     assert!(names.iter().any(|n| n.contains("Camera Raw")), "{names:?}");
+    let surface = state.doc.layer(state.active_layer.unwrap()).unwrap().surface().unwrap();
+    assert!(surface.rgba(10, 10)[0] < 0.95, "the exposure changed the canvas pixels");
 }
 
 fn walk_cancel(tap: fn(&mut Harness<'static, PhotocraftApp>, Pos2)) {
@@ -110,7 +120,7 @@ fn walk_cancel(tap: fn(&mut Harness<'static, PhotocraftApp>, Pos2)) {
 
 #[test]
 fn a_mouse_click_oks_the_camera_raw_filter() {
-    walk_ok(click);
+    walk_ok(click, false);
 }
 
 /// A phone-camera-sized document (3k×5k, portrait) commits the same way: the field report
@@ -125,16 +135,19 @@ fn a_tap_oks_the_camera_raw_filter_on_a_3k5k_document() {
     });
     h.run_steps(4);
     camera_raw_open(&mut h);
+    h.state_mut().background_jobs = true;
+    h.state_mut().camera_raw.as_mut().unwrap().params.exposure = -1.0;
     let ok = h.get_by_label("OK").rect().center();
-    click(&mut h, ok);
+    finger_tap(&mut h, ok);
     assert!(h.state().camera_raw.is_none(), "OK answered the tap and closed the dialog");
-    let names: Vec<String> = h.state().session.active().map(|st| st.history.entries().to_vec()).unwrap_or_default();
-    assert!(names.iter().any(|n| n.contains("Camera Raw")), "{names:?}");
+    let job = h.state().jobs.last_started.expect("the large image develop runs in the background");
+    h.state_mut().session.wait_job(job).unwrap();
+    assert_camera_raw_applied(&h);
 }
 
 #[test]
 fn a_finger_tap_oks_the_camera_raw_filter() {
-    walk_ok(finger_tap);
+    walk_ok(finger_tap, true);
 }
 
 #[test]

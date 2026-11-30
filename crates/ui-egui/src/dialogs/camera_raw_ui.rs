@@ -107,6 +107,8 @@ pub struct CameraRawDialog {
     pending: Option<std::sync::mpsc::Receiver<Result<ProxyFrame, String>>>,
     /// The last worker failure the status bar shows, with the preview revision it failed on.
     preview_error: Option<(String, u64)>,
+    /// An immediate commit failure displayed inside the dialog.
+    commit_error: Option<String>,
     /// The GPU develop, when the app may use one.
     pub(crate) gpu: Option<crate::camera_raw_gpu::CameraRawGpu>,
     /// Names [`Self::proxy`] for the GPU pass's upload cache.

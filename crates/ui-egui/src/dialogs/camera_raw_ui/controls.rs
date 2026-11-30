@@ -289,7 +289,8 @@ fn draw_frame(app: &mut PhotocraftApp, ui: &mut egui::Ui, own_window: bool) {
         }
         let ok_label = if d.target == Target::OpenRaw { tl!("Open") } else { tl!("OK") };
         let footer_h = 48.0;
-        let body = ERect::from_min_max(pos2(full.left(), title.bottom()), pos2(full.right(), full.bottom() - footer_h));
+        let error_h = if d.commit_error.is_some() { 42.0 } else { 0.0 };
+        let body = ERect::from_min_max(pos2(full.left(), title.bottom()), pos2(full.right(), full.bottom() - footer_h - error_h));
         let animated_zoom = app.session.prefs().general.animated_zoom;
         let scope = &mut app.ui.camera_raw_scope;
         // Clip both pixels and scope overlays before painting the settings dock/footer.
@@ -313,7 +314,11 @@ fn draw_frame(app: &mut PhotocraftApp, ui: &mut egui::Ui, own_window: bool) {
             widgets::checker(preview.painter(), r.intersect(view), 8.0);
             preview.painter().image(tex.id(), r, ERect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             let raw_tone = d.raw_curve.is_some() && !raw_stage(&d.params).is_neutral();
-            let detail_needed = !raw_tone && (r.width() * ctx.pixels_per_point() > d.pw as f32 || r.height() * ctx.pixels_per_point() > d.ph as f32);
+            // At fit zoom the tablet needs only the proxy. Keep the full-resolution worker
+            // and its view-sized texture for inspecting pixels at 100% or higher.
+            let wants_detail = !cfg!(target_os = "android") || navigation.zoom.is_some_and(|zoom| zoom >= 1.0);
+            let detail_needed =
+                wants_detail && !raw_tone && (r.width() * ctx.pixels_per_point() > d.pw as f32 || r.height() * ctx.pixels_per_point() > d.ph as f32);
             d.detail.paint(&preview, r, d.preview_revision, d.show_before, &d.params, detail_needed, &d.display);
             if d.detail.pending() {
                 ctx.request_repaint_after(std::time::Duration::from_millis(50));
@@ -470,6 +475,9 @@ fn draw_frame(app: &mut PhotocraftApp, ui: &mut egui::Ui, own_window: bool) {
         crate::camera_raw_scope_ui::floating(ctx, d, scope, right);
         crate::camera_raw_scope_ui::shortcuts(ctx, scope);
         d.dirty |= dirty;
+        if dirty {
+            d.commit_error = None;
+        }
         if d.dirty {
             ctx.request_repaint();
         }
@@ -501,6 +509,12 @@ fn draw_frame(app: &mut PhotocraftApp, ui: &mut egui::Ui, own_window: bool) {
         if fu.button(tl!("Load Settings…")).on_hover_text(tl!("Load settings from a Camera Raw .xmp file")).clicked() {
             action = Some("load");
         }
+        if let Some(error) = &d.commit_error {
+            let rect = ERect::from_min_max(pos2(body.left(), body.bottom()), foot.right_top());
+            painter.rect_filled(rect, 0.0, t.dock);
+            let mut error_ui = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(16.0, 4.0))));
+            error_ui.label(egui::RichText::new(error).color(t.danger));
+        }
         if !ctx.input(|i| i.pointer.primary_down())
             && let Some(origin) = d.edit_origin.take()
             && origin != d.params
@@ -522,7 +536,12 @@ fn draw_frame(app: &mut PhotocraftApp, ui: &mut egui::Ui, own_window: bool) {
     match action {
         Some("ok") => {
             if let Err(e) = commit(app) {
+                if let Some(d) = &mut app.camera_raw {
+                    d.commit_error = Some(e.clone());
+                }
                 app.ui.status = e;
+                app.ui.status_error = true;
+                ctx.request_repaint();
             }
         }
         Some("cancel") => cancel(app),

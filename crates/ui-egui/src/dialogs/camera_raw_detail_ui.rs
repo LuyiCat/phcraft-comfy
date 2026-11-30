@@ -2,11 +2,11 @@
 //! UI thread; only one revision runs at a time, and obsolete results never replace new edits.
 use egui::{Color32, ColorImage, Context, Pos2, Rect, TextureHandle, TextureOptions, pos2, vec2};
 use photocraft_algo::camera_raw::CameraRaw;
+use photocraft_engine::jobs::JobCtx;
 use photocraft_geom::Rect as PixelRect;
 use photocraft_raster::Surface;
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, Ordering},
     mpsc::{Receiver, TryRecvError},
 };
 
@@ -29,7 +29,7 @@ pub(crate) struct DetailPreview {
     coverage: Coverage,
     result: Option<(u64, Surface)>,
     pending: Option<(u64, Receiver<DetailResult>)>,
-    cancel: Arc<AtomicBool>,
+    job: JobCtx,
     pub(crate) error: Option<String>,
     failed_revision: Option<u64>,
     crop: Option<(u64, bool, PixelRect, u64)>,
@@ -41,7 +41,7 @@ pub(crate) struct DetailPreview {
 
 impl Drop for DetailPreview {
     fn drop(&mut self) {
-        self.cancel.store(true, Ordering::Relaxed);
+        self.job.cancel();
     }
 }
 
@@ -54,7 +54,7 @@ impl DetailPreview {
             coverage,
             result: None,
             pending: None,
-            cancel: Arc::new(AtomicBool::new(false)),
+            job: JobCtx::new(),
             error: None,
             failed_revision: None,
             crop: None,
@@ -114,18 +114,19 @@ impl DetailPreview {
         let coverage = self.coverage.clone();
         let mut params = params.clone();
         params.pixel_scale = 1.0;
-        let cancel = self.cancel.clone();
+        let job = self.job.clone();
         let ctx = ctx.clone();
         let (tx, rx) = std::sync::mpsc::channel::<DetailResult>();
         let work = move || {
-            if cancel.load(Ordering::Relaxed) {
+            if job.cancelled() {
                 return;
             }
-            let result =
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| develop(&source, raw_curve.as_deref().map(Vec::as_slice), area, &params, &coverage)))
-                    .map(|surface| (revision, surface))
-                    .map_err(|_| "Camera Raw detail preview failed; the proxy remains available".into());
-            if !cancel.load(Ordering::Relaxed) {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                develop(&source, raw_curve.as_deref().map(Vec::as_slice), area, &params, &coverage, &job)
+            }))
+            .map_err(|_| "Camera Raw detail preview failed; the proxy remains available".to_string())
+            .and_then(|result| result.map(|surface| (revision, surface)).map_err(|e| e.to_string()));
+            if !job.cancelled() {
                 let _ = tx.send(result);
                 ctx.request_repaint();
             }
@@ -302,7 +303,14 @@ impl DetailPreview {
 /// ([`photocraft_io::raw::retone`]), then the rest of the pipeline: at 1:1 the preview shows close
 /// to what Open will make. It retones the developed pixels, which already carry the black point,
 /// so it differs from Open only in the deepest shadows, as `retone` documents.
-fn develop(source: &Surface, curve: Option<&[[f32; 2]]>, area: PixelRect, params: &CameraRaw, coverage: &Coverage) -> Surface {
+fn develop(
+    source: &Surface,
+    curve: Option<&[[f32; 2]]>,
+    area: PixelRect,
+    params: &CameraRaw,
+    coverage: &Coverage,
+    job: &JobCtx,
+) -> photocraft_engine::Result<Surface> {
     let tone = photocraft_io::raw::Tone {
         shadows: params.shadows,
         highlights: params.highlights,
@@ -343,15 +351,16 @@ fn develop(source: &Surface, curve: Option<&[[f32; 2]]>, area: PixelRect, params
         _ => (None, params.clone()),
     };
     let base = retoned.as_ref().unwrap_or(source);
-    let mut result = photocraft_engine::lens_cmds::camera_raw_surface(base, area, &params);
+    let mut result = photocraft_engine::lens_cmds::camera_raw_surface(base, area, &params, job)?;
     if matches!(coverage, Coverage::None) {
-        return result;
+        return Ok(result);
     }
     let width = area.width() as usize;
     let channels = source.channels();
     let mut original = Vec::new();
     let mut row = Vec::new();
     for y in area.y0..area.y1 {
+        job.check()?;
         let rect = PixelRect::new(area.x0, y, area.x1, y + 1);
         source.read_region_into(rect, &mut original);
         result.read_region_into(rect, &mut row);
@@ -369,7 +378,7 @@ fn develop(source: &Surface, curve: Option<&[[f32; 2]]>, area: PixelRect, params
         }
         result.write_region(rect, &row);
     }
-    result
+    Ok(result)
 }
 
 fn visible_pixels(image: Rect, viewport: Rect, area: PixelRect, max_side: usize) -> Option<PixelRect> {
@@ -453,10 +462,10 @@ mod tests {
         }
         source.write_region(area, &values);
         let params = CameraRaw { exposure: 0.5, texture: 15.0, grain_amount: 30.0, ..Default::default() };
-        let expected = photocraft_engine::lens_cmds::camera_raw_surface(&source, area, &params);
-        assert_eq!(develop(&source, None, area, &params, &Coverage::None), expected);
+        let expected = photocraft_engine::lens_cmds::camera_raw_surface(&source, area, &params, &JobCtx::new()).unwrap();
+        assert_eq!(develop(&source, None, area, &params, &Coverage::None, &JobCtx::new()).unwrap(), expected);
         let mask = Surface::with_default(PixelFormat::GRAY8, &[0.0]);
-        assert_eq!(develop(&source, None, area, &params, &Coverage::Selection(mask)), source);
+        assert_eq!(develop(&source, None, area, &params, &Coverage::Selection(mask), &JobCtx::new()).unwrap(), source);
     }
     #[test]
     fn a_raw_open_refines_raw_stage_sliders_from_the_whole_frame() {
@@ -472,7 +481,7 @@ mod tests {
         source.write_region(area, &values);
         let curve = [[0.01, 0.01], [0.05, 0.12], [0.3, 0.6], [1.0, 1.0]];
         let params = CameraRaw { shadows: 80.0, exposure: 0.25, ..Default::default() };
-        let refined = develop(&source, Some(&curve), area, &params, &Coverage::None);
+        let refined = develop(&source, Some(&curve), area, &params, &Coverage::None, &JobCtx::new()).unwrap();
         let mut px = vec![[0.0f32; 4]; 96 * 64];
         source.read_rgba_into(area, &mut px);
         let tone = photocraft_io::raw::Tone { shadows: 80.0, ..Default::default() };
@@ -480,7 +489,8 @@ mod tests {
         let mut retoned = source.clone();
         let flat: Vec<f32> = px.iter().flatten().copied().collect();
         retoned.write_region(area, &flat);
-        let expected = photocraft_engine::lens_cmds::camera_raw_surface(&retoned, area, &CameraRaw { exposure: 0.25, ..Default::default() });
+        let expected =
+            photocraft_engine::lens_cmds::camera_raw_surface(&retoned, area, &CameraRaw { exposure: 0.25, ..Default::default() }, &JobCtx::new()).unwrap();
         let (a, b) = (refined.rgba(10, 30), expected.rgba(10, 30));
         assert!(a.iter().zip(&b).all(|(x, y)| (x - y).abs() < 2e-4), "{a:?} vs {b:?}");
         assert!(
@@ -491,8 +501,8 @@ mod tests {
             retoned.rgba(10, 30)
         );
         // Without a raw curve Shadows is the filter's.
-        let filter = develop(&source, None, area, &params, &Coverage::None);
-        assert_eq!(filter, photocraft_engine::lens_cmds::camera_raw_surface(&source, area, &params));
+        let filter = develop(&source, None, area, &params, &Coverage::None, &JobCtx::new()).unwrap();
+        assert_eq!(filter, photocraft_engine::lens_cmds::camera_raw_surface(&source, area, &params, &JobCtx::new()).unwrap());
     }
 
     #[test]
@@ -534,8 +544,8 @@ mod tests {
                 }
                 source.write_region(area, &pixels);
                 let params = CameraRaw { exposure: 0.5, sharpen_amount: 20.0, grain_amount: 30.0, ..Default::default() };
-                let full = develop(&source, None, area, &params, &Coverage::None);
-                let expected = photocraft_engine::lens_cmds::camera_raw_surface(&source, area, &params);
+                let full = develop(&source, None, area, &params, &Coverage::None, &JobCtx::new()).unwrap();
+                let expected = photocraft_engine::lens_cmds::camera_raw_surface(&source, area, &params, &JobCtx::new()).unwrap();
                 assert_eq!(full, expected);
                 let mut preview = DetailPreview::new(source, area, Coverage::None);
                 preview.result = Some((1, full));

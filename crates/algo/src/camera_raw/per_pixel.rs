@@ -183,6 +183,13 @@ impl CameraRaw {
             || self.noise_luminance > 0.0
             || self.noise_color > 0.0
     }
+
+    /// Whether the develop can run on independent bands without changing its result.
+    /// Spatial stages, image-wide white/black points, vignette coordinates and grain samples
+    /// depend on pixels outside a band or on the full image dimensions.
+    pub fn can_develop_in_bands(&self) -> bool {
+        !self.spatial() && self.whites == 0.0 && self.blacks == 0.0 && self.vignette_amount == 0.0 && self.grain_amount == 0.0
+    }
 }
 
 /// The image's black and white points that Whites and Blacks adapt to, for `px` (`w × h`,

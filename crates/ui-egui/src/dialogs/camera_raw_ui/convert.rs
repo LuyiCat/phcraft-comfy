@@ -143,6 +143,7 @@ pub(super) fn open_pixels(
         scope: Default::default(),
         after_histogram: RgbHistogram::default(),
         preview_revision: 0,
+        commit_error: None,
         histogram_ms: 0.0,
         proxy: std::sync::Arc::new(proxy),
         selection: selection.map(std::sync::Arc::new),
