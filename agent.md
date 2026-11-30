@@ -557,7 +557,7 @@ AIGC transport: disabled (explicit override)
 ## 13. 文件、密钥与生成物
 
 - 不提交密钥、证书、 provisioning profile、keystore、签名密码、访问令牌或个人隐私内容。
-- 不提交字体文件、测试语料、个人照片和未获许可的素材。
+- `assets/font-packs/` 可收录允许再分发的原版字体及其清单、许可证、署名。其他字体文件、测试语料、个人照片和未获许可的素材不提交。
 - 不提交 `target/`、`out/`、`dist/`、APK、App、DMG、DerivedData、日志或临时截图，除非该路径明确属于需要版本控制的发布素材。
 - Android 更新必须沿用正确的签名身份；签名文件只保存在受控的本地或发布环境中。
 - 构建脚本生成且要求版本控制的文件必须与源改动一起更新；其他生成物不得入库。

@@ -8,8 +8,8 @@ target/
 /secrets
 /temp
 /book/output
+# Local font checkouts and downloads. The tracked copies are in assets/font-packs/.
 /craft-fonts
-# The PhotoComfy Chinese font pack that scripts/photocomfy-fonts.sh downloads (docs/photocomfy-fonts.md).
 /photocomfy-fonts
 *.log
 __pycache__/

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Materialises the PhotoComfy Chinese font pack: the fonts that iOS and Android builds embed for
-# the Type tool (docs/photocomfy-fonts.md). The fonts stay out of git (agent.md §13); this script
+# the Type tool (docs/photocomfy-fonts.md). The default download directory is ignored; this script
 # downloads each file named in scripts/photocomfy-fonts.lock, checks it against the SHA-256 there,
 # and writes the manifest crates/text/build.rs reads (PHOTOCOMFY_FONTS_DIR).
 #

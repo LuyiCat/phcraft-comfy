@@ -3,7 +3,13 @@
 iPadOS 和 Android 都不让应用读取系统字体文件，Type 工具（画布文字）只能使用构建时嵌入的字体。
 上游的 [craft-fonts](https://github.com/storytold/craft-fonts) 只带一个简体中文字面（Noto Sans CJK SC
 Regular），所以 PhotoComfy 的移动端构建额外嵌入一个中文字体包：**19 个家族、21 个字面，约 192 MB**。
-字体文件不入库（`agent.md` §13），由脚本按锁文件下载并校验。
+这两个字体包的原版字体、清单、许可证和署名随仓库提供，位于 [`assets/font-packs/`](../assets/font-packs/)。
+本地构建可以直接用仓库内的副本，从仓库根目录导出：
+
+```sh
+export CRAFT_FONTS_DIR="$PWD/assets/font-packs/craft-fonts"
+export PHOTOCOMFY_FONTS_DIR="$PWD/assets/font-packs/photocomfy-fonts"
+```
 
 ## 在字体菜单里找到中文字体
 
@@ -79,7 +85,7 @@ Regular），所以 PhotoComfy 的移动端构建额外嵌入一个中文字体�
 2. 字体的 `name` 表里没有简体（`zh-CN`）或繁体（`zh-TW`、`zh-HK`）名称时，为缺少的语言各加一行
    `name | family | 语言 | 名称`（语言用 BCP 47 标签，如 `zh-Hans`、`zh-Hant`），否则该语言的界面下它只能以
    英文族名出现在分组里。
-3. 运行 `scripts/photocomfy-fonts.sh`，脚本会重新下载并校验变化的文件并重写清单。
+3. 运行 `scripts/photocomfy-fonts.sh assets/font-packs/photocomfy-fonts`，脚本会下载并校验变化的文件，重写清单和署名。
 4. 重新构建 iOS 或 Android，按下面的办法在模拟器或设备上核对样张和字体菜单。
 
 ## 验证

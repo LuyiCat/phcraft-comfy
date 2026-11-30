@@ -1,0 +1,3 @@
+# Preserve upstream license files byte for byte.
+OFL.txt -text -whitespace
+LICENSE.md -text -whitespace

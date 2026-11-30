@@ -32,7 +32,7 @@
 
 ## 移动端字体
 
-iOS 和 Android 构建嵌入 craft-fonts 之外，还嵌入 PhotoComfy 中文字体包（19 个家族，约 192 MB，见 [`photocomfy-fonts.md`](photocomfy-fonts.md)）。字体文件不入库：本地构建在 `photocomfy-fonts/fonts/manifest.txt` 缺失时由 `scripts/photocomfy-fonts.sh` 自动下载，GitHub Actions 的 Android 任务在上游字体之后运行同一脚本。许可证文本随应用分发（iOS 的 `Licences/`、APK 的 `assets/fonts-licences/`）。
+iOS 和 Android 构建嵌入 craft-fonts 之外，还嵌入 PhotoComfy 中文字体包（19 个家族，约 192 MB，见 [`photocomfy-fonts.md`](photocomfy-fonts.md)）。本地构建可通过环境变量使用 `assets/font-packs/` 中的两套字体资源。默认构建在 `photocomfy-fonts/fonts/manifest.txt` 缺失时由 `scripts/photocomfy-fonts.sh` 自动下载，GitHub Actions 的 Android 任务在上游字体之后运行同一脚本。许可证文本随应用分发（iOS 的 `Licences/`、APK 的 `assets/fonts-licences/`）。
 
 ## macOS 打包与签名验证
 
