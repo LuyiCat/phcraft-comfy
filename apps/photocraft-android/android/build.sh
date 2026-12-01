@@ -128,7 +128,7 @@ VERSION="$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' C
 VERSION="${VERSION%.0}"
 [ -n "$VERSION" ] || VERSION="0.0.0"
 # The store build number: raise by one for every release, never reuse or rewind it.
-VERSION_CODE="${VERSION_CODE:-9}"
+VERSION_CODE="${VERSION_CODE:-10}"
 
 echo "building lib${LIB}.so for $TARGET ($PROFILE)…"
 cargo ndk -t "$ABI" -P "$API" build --profile "$PROFILE" -p photocraft-android
