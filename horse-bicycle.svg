@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-labelledby="title desc">
+  <title id="title">骏马骑自行车</title>
+  <desc id="desc">一匹棕色骏马迎风骑着红色自行车，背景有速度线与柔和的天空。</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b9e7ff"/><stop offset="1" stop-color="#f7fbff"/>
+    </linearGradient>
+    <linearGradient id="horse" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b85b2c"/><stop offset=".55" stop-color="#8d351e"/><stop offset="1" stop-color="#662517"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f24e43"/><stop offset="1" stop-color="#a91e2a"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#21435a" flood-opacity=".2"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <path d="M0 610 C190 560 310 650 490 610 S825 560 1200 615 V800 H0Z" fill="#b7dfc0"/>
+  <path d="M0 670 C220 620 360 720 560 665 S920 620 1200 675 V800 H0Z" fill="#8fc99b"/>
+  <g fill="none" stroke="#fff" stroke-linecap="round" opacity=".72">
+    <path d="M92 210h176" stroke-width="10"/><path d="M46 260h120" stroke-width="7"/>
+    <path d="M895 160h190" stroke-width="9"/><path d="M980 220h112" stroke-width="6"/>
+    <path d="M148 420h160" stroke-width="8"/><path d="M865 388h196" stroke-width="8"/>
+  </g>
+  <g fill="#fff" opacity=".82">
+    <path d="M205 118c24-23 61-15 70 14 28-8 54 12 49 38H168c-8-25 11-48 37-52Z"/>
+    <path d="M970 84c19-18 48-12 55 11 22-6 42 9 38 31H940c-6-20 9-38 30-42Z"/>
+  </g>
+  <g filter="url(#shadow)">
+    <g fill="none" stroke="#263640" stroke-width="11">
+      <circle cx="360" cy="620" r="115" fill="#e9f6fb"/><circle cx="850" cy="620" r="115" fill="#e9f6fb"/>
+      <path d="M360 620 520 410 700 620 360 620Z"/><path d="M520 410 585 620"/><path d="M700 620 760 440"/>
+      <path d="M760 440h72"/><path d="M585 620 545 675"/><path d="M585 620 630 580"/>
+      <circle cx="585" cy="620" r="22" fill="#f6c44e"/><path d="m585 620-54 35m54-35 56 8" stroke-width="8"/>
+      <path d="M528 655h-44M641 628h44" stroke-width="8"/><path d="M480 434h80" stroke-width="10"/>
+    </g>
+    <g fill="#d9483b"><path d="M735 429h85l19 16h-92Z"/><path d="M472 415h76l16 17h-89Z"/></g>
+    <path d="M470 292 C525 258 634 264 695 319 C727 347 741 388 716 420 C687 457 614 457 546 439 C493 425 445 385 438 337 C434 317 446 302 470 292Z" fill="url(#horse)" stroke="#542116" stroke-width="8"/>
+    <path d="M700 322 C756 317 803 352 808 414 C811 453 785 487 748 494 C712 501 686 475 689 433 L690 367Z" fill="url(#horse)" stroke="#542116" stroke-width="8"/>
+    <path d="M640 334 C654 281 650 218 694 176 C726 146 779 154 805 184 C832 215 812 262 780 302 L744 364Z" fill="url(#horse)" stroke="#542116" stroke-width="8"/>
+    <path d="M693 177 C709 123 760 91 817 107 C861 119 891 151 880 185 C872 210 845 222 821 221 L790 247 L742 229Z" fill="url(#horse)" stroke="#542116" stroke-width="8"/>
+    <path d="M816 165 C849 160 889 169 910 190 C926 207 913 228 884 233 L833 222 L802 198Z" fill="#9d4525" stroke="#542116" stroke-width="8"/>
+    <circle cx="835" cy="158" r="8" fill="#241b1b"/><circle cx="838" cy="155" r="3" fill="#fff"/>
+    <path d="M893 201c8 6 12 13 13 21" fill="none" stroke="#542116" stroke-width="5" stroke-linecap="round"/>
+    <path d="M738 130 C716 91 728 53 755 34 C779 62 783 98 769 133Z" fill="#8d351e" stroke="#542116" stroke-width="8"/>
+    <path d="M785 125 C793 80 824 54 852 54 C853 92 833 123 805 142Z" fill="#8d351e" stroke="#542116" stroke-width="8"/>
+    <path d="M706 165 C658 200 652 247 665 298 C638 281 619 252 624 215 C629 179 649 146 676 126 C680 94 697 72 720 57 C716 94 727 112 748 128Z" fill="#3c2021"/>
+    <path d="M690 162 C665 192 657 230 666 267" fill="none" stroke="#6f3030" stroke-width="12" stroke-linecap="round"/>
+    <path d="M470 302 C415 263 353 262 313 292 C353 294 382 307 402 330 C356 327 314 346 289 384 C351 365 414 375 456 407 C480 388 492 344 470 302Z" fill="#3c2021"/>
+    <path d="M741 454 C779 458 808 448 830 427 L849 405 C858 395 875 400 878 413 C881 426 870 436 858 442 L821 475 C791 500 748 509 718 497Z" fill="url(#horse)" stroke="#542116" stroke-width="8"/>
+    <path d="m854 406 20-21m-7-3 22 4" fill="none" stroke="#542116" stroke-width="8" stroke-linecap="round"/>
+    <path d="M545 431 C528 465 524 515 548 558 L578 613 C587 630 577 648 559 652 C544 655 532 646 526 632 L488 553 C470 514 465 465 480 425Z" fill="url(#horse)" stroke="#542116" stroke-width="8"/>
+    <path d="m550 646-9 31 39 8c12 2 19-12 10-20l-18-17Z" fill="#3a2220" stroke="#542116" stroke-width="7"/>
+    <path d="M704 468 C728 495 748 531 753 567 L761 616 C764 633 752 647 736 647 C721 647 713 637 712 623 L704 570 C699 541 679 516 660 495Z" fill="url(#horse)" stroke="#542116" stroke-width="8"/>
+    <path d="m737 643-3 32 39 3c12 1 17-14 7-21l-21-14Z" fill="#3a2220" stroke="#542116" stroke-width="7"/>
+    <path d="M501 311 C548 280 616 282 655 310 L645 340 C603 323 550 323 514 344Z" fill="#542116"/>
+    <path d="M515 305c36-30 87-32 125-12" fill="none" stroke="#e2a64e" stroke-width="7" stroke-linecap="round"/>
+    <path d="M816 224 C798 268 778 300 758 326" fill="none" stroke="#2c2525" stroke-width="6"/>
+    <path d="M779 249 C830 263 856 279 877 308 C845 296 811 297 779 286Z" fill="url(#red)" stroke="#7e2027" stroke-width="5"/>
+    <path d="m872 307 37 30-46-11Z" fill="#c73039"/>
+  </g>
+  <g fill="#4b8b72" opacity=".65">
+    <path d="m128 650 22-56 12 52 21-29 7 45Z"/><path d="m1030 680 18-71 17 65 29-39 3 60Z"/>
+    <path d="m277 705 16-51 14 46 19-26 4 40Z"/>
+  </g>
+  <text x="600" y="748" text-anchor="middle" font-family="system-ui, sans-serif" font-size="26" font-weight="600" fill="#315568" letter-spacing="6">驰骋 · 向前</text>
+</svg>
