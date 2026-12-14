@@ -6,8 +6,11 @@ fn main() {
     println!("cargo:rerun-if-changed=ios/PCSceneDelegate.m");
     println!("cargo:rerun-if-changed=ios/PCDocumentPicker.m");
     println!("cargo:rerun-if-changed=ios/PCTextInput.m");
+    println!("cargo:rerun-if-changed=ios/PCHardwareKeyboard.m");
     let target = std::env::var("TARGET").unwrap_or_default();
     if target.contains("-ios") {
+        // GCKeyboard reports hardware-keyboard connection/disconnection (iOS 14+).
+        println!("cargo:rustc-link-lib=framework=GameController");
         let out = std::env::var("OUT_DIR").unwrap_or_default();
         // -fobjc-arc: the delegate holds statics (the pending-window list, the active scene) and
         // swizzles initWithFrame:, whose swapped return must follow the init-family retain rule —
@@ -15,7 +18,13 @@ fn main() {
         // drain and the next fast-enumeration crashes (NSInvalidArgumentException on the reused
         // memory, PhotoComfy-2026-11-09-003123.ips).
         let mut build = cc::Build::new();
-        build.file("ios/PCSceneDelegate.m").file("ios/PCDocumentPicker.m").file("ios/PCTextInput.m").flag("-fobjc-arc").flag("-Wno-deprecated-declarations"); // the open picker's document-types init is the pre-UTType API
+        build
+            .file("ios/PCSceneDelegate.m")
+            .file("ios/PCDocumentPicker.m")
+            .file("ios/PCTextInput.m")
+            .file("ios/PCHardwareKeyboard.m")
+            .flag("-fobjc-arc")
+            .flag("-Wno-deprecated-declarations"); // the open picker's document-types init is the pre-UTType API
         // The Type tool's keyboard probe (src/type_probe.rs) exists only beside the default
         // `aigc` feature, i.e. not in the App Store builds that pass --no-default-features.
         if std::env::var_os("CARGO_FEATURE_AIGC").is_some() {

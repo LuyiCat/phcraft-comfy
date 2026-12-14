@@ -135,6 +135,7 @@
 				"$(SRCROOT)/PCSceneDelegate.m",
 				"$(SRCROOT)/PCDocumentPicker.m",
 				"$(SRCROOT)/PCTextInput.m",
+				"$(SRCROOT)/PCHardwareKeyboard.m",
 				"$(SRCROOT)/PhotoComfy/Info.plist",
 				"$(SRCROOT)/../../../photocomfy-fonts/fonts/manifest.txt",
 			);

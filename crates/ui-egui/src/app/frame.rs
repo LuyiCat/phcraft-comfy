@@ -147,6 +147,7 @@ impl PhotocraftApp {
     /// including when this body returns early without drawing an editor.
     pub fn ui_frame(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        crate::keyboard::begin_frame(self, &ctx);
         // One control owner even when this callback cannot draw the custom editor.
         if !self.fonts_ready
             || !self.ui.dialogs.is_empty()
@@ -365,6 +366,9 @@ impl PhotocraftApp {
         updates_ui::show(self, &ctx);
         gpu_status::show_fallback(self, &ctx);
         kys_import::show_offer(self, &ctx);
+        crate::keyboard::help_window(self, &ctx);
+        crate::keyboard::reveal_focused(&ctx);
+        crate::keyboard::paint_focus_rings(&ctx);
         if self.titlebar_modal_drag(chrome) {
             titlebar::modal_drag_overlay(&ctx);
         }

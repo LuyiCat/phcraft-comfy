@@ -45,6 +45,7 @@ impl PhotocraftApp {
             session,
             ui: UiState::default(),
             touch_drawer: None,
+            keyboard: Default::default(),
             services,
             canvases: HashMap::new(),
             comfy_queue: Default::default(),

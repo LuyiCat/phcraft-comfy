@@ -596,6 +596,18 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         let mut apply_requested = false;
         let title = display_title(&d);
         let id = egui::Id::unique(("dialog", d.id));
+        // The Enter/Space that activated the control which opened this dialog is still in this
+        // frame's input. Consume it before the new default button or text field sees the same
+        // press, so Home › New file cannot turn into Create in one keystroke. Later frames keep
+        // normal Enter/Space handling. Pointer clicks are untouched.
+        let first_frame = id.with("first-input-frame");
+        if !ctx.data(|m| m.get_temp::<bool>(first_frame).unwrap_or(false)) {
+            ctx.data_mut(|m| m.insert_temp(first_frame, true));
+            ctx.input_mut(|i| {
+                i.consume_key(egui::Modifiers::NONE, egui::Key::Enter);
+                i.consume_key(egui::Modifiers::NONE, egui::Key::Space);
+            });
+        }
         // Opens where the same dialog was last left (centred the first time), then its top-left
         // stays put (offset from the window's top-left, moved by dragging the title bar; view
         // state only, so egui memory): a dialog whose body grows, like Layer Style switching

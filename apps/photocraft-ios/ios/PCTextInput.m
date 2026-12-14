@@ -67,6 +67,12 @@ static void PCQueueCommit(NSString *text) {
 
 static char PCTextInputStateKey;
 
+@dynamic hasText;
+
+- (BOOL)hasText {
+    return YES;
+}
+
 - (PCTextInputState *)pc_textState {
     PCTextInputState *state = objc_getAssociatedObject(self, &PCTextInputStateKey);
     if (state == nil) {
@@ -296,6 +302,27 @@ static char PCTextInputStateKey;
 }
 
 @end
+
+static UIView<UITextInput> *PCTextInputFirstResponder(void) {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+            UIView *view = window.rootViewController.view;
+            if ([view conformsToProtocol:@protocol(UITextInput)] && view.isFirstResponder) {
+                return (UIView<UITextInput> *)view;
+            }
+        }
+    }
+    return nil;
+}
+
+__attribute__((visibility("default"))) BOOL pc_text_input_is_editing(void) {
+    return PCTextInputFirstResponder() != nil;
+}
+
+__attribute__((visibility("default"))) BOOL pc_text_input_has_marked_text(void) {
+    return PCTextInputFirstResponder().markedTextRange != nil;
+}
 
 __attribute__((visibility("default"))) void pc_install_text_input(void) {
     static dispatch_once_t once;

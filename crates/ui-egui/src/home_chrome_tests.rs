@@ -78,6 +78,37 @@ fn toggling_home_swaps_the_chrome_and_keeps_the_panel_prefs() {
 }
 
 #[test]
+fn connected_keyboard_tabs_to_home_actions_and_enters_new_document() {
+    let mut h = app(ThemeKind::Pro, false, true);
+    h.state_mut().keyboard.set_connected(true);
+    h.run_steps(3);
+    h.key_press(egui::Key::Tab);
+    h.run_steps(3);
+    let focused = h.ctx.memory(|m| m.focused());
+    assert!(focused.is_some(), "the first Tab enters the keyboard focus order");
+    // Walk to the named New file action rather than depending on the menu's position in the order.
+    let mut reached_new = false;
+    for _ in 0..80 {
+        if h.query_by_label("New file").is_some_and(|n| n.is_focused()) {
+            reached_new = true;
+            break;
+        }
+        h.key_press(egui::Key::Tab);
+        h.run_steps(2);
+    }
+    assert!(reached_new, "Tab reaches Home's New file action");
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert!(
+        !h.state().ui.dialogs.is_empty(),
+        "Enter activates the focused New file action (documents={}, status={:?})",
+        h.state().session.documents().len(),
+        h.state().ui.status
+    );
+    assert!(h.state().ui.dialogs.iter().any(|d| d.kind == crate::state::DialogKind::NewDocument));
+}
+
+#[test]
 fn tab_in_full_screen_does_not_bring_the_chrome_back_over_home() {
     let mut h = app(ThemeKind::Pro, true, true);
     click_home(&mut h);

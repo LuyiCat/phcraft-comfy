@@ -97,7 +97,11 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                     // (Preferences), then search (Edit › Search), and narrows the switcher
                     // (Window › Workspace) before anything runs over.
                     let room = ui.available_width();
-                    let icons_shown: u8 = if room >= WORKSPACE_MIN + 2.0 * ICON_SLOT {
+                    let keyboard = app.keyboard.connected();
+                    let icon_count = if keyboard { 3.0 } else { 2.0 };
+                    let icons_shown: u8 = if room >= WORKSPACE_MIN + icon_count * ICON_SLOT {
+                        icon_count as u8
+                    } else if room >= WORKSPACE_MIN + 2.0 * ICON_SLOT {
                         2
                     } else if room >= WORKSPACE_MIN + ICON_SLOT {
                         1
@@ -113,6 +117,9 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         && icons::button(ui, "search", 28.0, app.ui.palette_open, &crate::shortcuts::tip_label(app, "Search commands", "edit.search")).clicked()
                     {
                         app.ui.palette_open = !app.ui.palette_open;
+                    }
+                    if icons_shown >= 3 {
+                        crate::keyboard::toolbar_button(app, ui);
                     }
                     let (theme_icon, appearance_label) = match app.session.prefs().interface.appearance_mode {
                         photocraft_engine::prefs::AppearanceMode::Auto => ("monitor", tl!("Auto")),

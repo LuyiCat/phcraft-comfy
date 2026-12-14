@@ -40,6 +40,8 @@ pub mod i18n;
 mod icon_data;
 pub mod icons;
 pub mod jobs_ui;
+/// Hardware-keyboard connection state, focus treatment and shortcut cheat sheet.
+pub mod keyboard;
 pub(crate) mod last_brush;
 pub mod links;
 pub mod memory_warning;
@@ -350,6 +352,8 @@ pub struct PhotocraftApp {
     pub session: Session,
     pub ui: UiState,
     pub touch_drawer: Option<dock::Group>,
+    /// Runtime (never persisted) hardware-keyboard mode and help-window state.
+    pub keyboard: keyboard::HardwareKeyboard,
     pub services: Services,
     /// Canvas caches per (document, display): CPU textures hold monitor values; the GPU
     /// canvas state is shared (`canvas::GPU_OUTPUT`).

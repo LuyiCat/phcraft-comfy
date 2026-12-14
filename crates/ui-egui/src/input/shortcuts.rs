@@ -664,6 +664,18 @@ fn handle_lasso_vertex_keys(app: &mut PhotocraftApp, ctx: &egui::Context) -> boo
 }
 
 fn handle_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    if app.keyboard.help_open {
+        if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            app.keyboard.set_help_open(false);
+        }
+        // The help window owns the keyboard until closed; in particular Esc must not also
+        // deselect the canvas or leave full-screen mode underneath it.
+        return;
+    }
+    if app.keyboard.connected() && ctx.input_mut(|i| i.consume_key(Modifiers::ALT, Key::Slash)) {
+        app.keyboard.toggle_help();
+        return;
+    }
     if !preflight_keys(app, ctx) {
         return;
     }

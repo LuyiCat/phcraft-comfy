@@ -22,6 +22,7 @@ use photocraft_ui_egui::{FileDialogAnswer, FileDialogRequest, FileStamp, Photocr
 // extern "C" pc_* symbols only link on iOS, where the ObjC file is compiled in.
 mod clipboard;
 mod drawing;
+mod hardware_keyboard;
 #[cfg(target_os = "ios")]
 mod ime;
 mod long_press;
@@ -381,6 +382,10 @@ impl eframe::App for IosShell {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         #[cfg(target_os = "ios")]
         repair_missing_screen_rect(raw_input);
+        self.app.keyboard.set_connected(hardware_keyboard::connected());
+        hardware_keyboard::drain(raw_input, ctx.text_edit_focused() || self.app.ui.text_edit.is_some());
+        #[cfg(target_os = "ios")]
+        hardware_keyboard::apply_keyboard_inset(raw_input, ctx.zoom_factor().max(1e-3));
         #[cfg(target_os = "ios")]
         ime::drain(raw_input);
         // Development builds: `PHOTOCRAFT_DRAW_PROBE` replays finger and pencil touches here, as
@@ -455,9 +460,12 @@ impl eframe::App for IosShell {
             #[cfg(target_os = "ios")]
             unsafe extern "C" {
                 safe fn pc_install_text_input();
+                safe fn pc_install_hardware_keyboard();
             }
             #[cfg(target_os = "ios")]
             pc_install_text_input();
+            #[cfg(target_os = "ios")]
+            pc_install_hardware_keyboard();
         }
         // `PHOTOCRAFT_DEBUG_IOS`: the view/layer/drawable geometry once, to name any present-path
         // mismatch (the anisotropic-stretch diagnosis).
@@ -467,9 +475,7 @@ impl eframe::App for IosShell {
                 safe fn pc_log_geometry();
             }
             #[cfg(target_os = "ios")]
-            unsafe {
-                pc_log_geometry();
-            }
+            pc_log_geometry();
             let vp = ctx.input(|i| (i.viewport().inner_rect, i.viewport().outer_rect, i.viewport().monitor_size));
             breadcrumb(&format!("viewport inner={vp:?}"));
         }

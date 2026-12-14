@@ -3264,6 +3264,8 @@ smartSvg	AI/PDF/EPS contents will be edited as SVG. Saving replaces the embedded
 	Learn	学习
 	No recent files	没有最近使用的文件
 	Website	网站
+	Use Tab and Shift+Tab to move between controls. Enter or Space activates the focused control.	使用 Tab 和 Shift+Tab 在控件之间移动，按 Enter 或空格激活当前控件。
+	Arrow keys nudge a selection or layer. Space-drag pans the canvas. Hold Option while using a painting tool to sample a colour.	方向键可微移选区或图层。按住空格拖动可平移画布；使用绘画工具时按住 Option 可取色。
 
 # Frame Tool and other branch translations.
 	A frame supports affine transforms; select its image for perspective transforms	框架支持仿射变换；要进行透视变换，请选择框架中的图像
