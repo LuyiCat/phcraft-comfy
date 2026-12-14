@@ -4,7 +4,7 @@
 
 - 应用名称：PhotoComfy
 - 当前版本：1.8（`CFBundleShortVersionString`；仓库根 `Cargo.toml` 按 Cargo 要求写作 `1.8.0`）
-- App Store Connect 构建号：13（以实际上传记录为准）
+- App Store Connect 构建号：13（已上传，2026-12-14 收到 `Upload succeeded`，Apple 正在处理）
 - 发布方式：只上传 App Store Connect 供 TestFlight 内测；不创建 Git tag 和 GitHub Release，不提交审核
 - Bundle ID：`photoComfy`
 - 支持设备：iPhone、iPad
@@ -35,5 +35,12 @@
 - 终止并重启 App 后，字体菜单搜索 `Arial` 只显示恢复的字体；文件、窗口菜单和已有中文分组、
   样张保持正常。
 
+- 设备架构无 AIGC Release Clean Archive 成功；archive 中确认 `photoComfy`、`1.8 (13)`、
+  Team `V9F6BSTSND`，日志为 `AIGC transport: disabled (explicit override)`，字体许可证已打包。
+- 2026-12-14 使用 Xcode `exportArchive`（现有 `ExportOptions.plist`，`destination=upload`）
+  上传成功，ASC 返回 `Upload succeeded` / `Uploaded package is processing`，命令以
+  `EXPORT SUCCEEDED` 结束。另有 dSYM 符号上传警告：archive 未包含对应 UUID 的 dSYM；IPA 已上传。
+
 未完成：Android SDK 不在本机默认或常见安装路径，未执行 Android 构建及设备验证；未在真机上
-验证。上传构建仍需按发布流程核对 archive 版本、签名与 AIGC 禁用日志。
+验证。上传成功仅代表 App Store Connect 已接收构建，不代表通过 App Review；未提交审核、未创建
+Git tag 或 GitHub Release。
