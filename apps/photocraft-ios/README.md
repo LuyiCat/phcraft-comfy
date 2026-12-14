@@ -60,6 +60,15 @@ downloads into the ignored `photocomfy-fonts/`, checked against `scripts/photoco
 Under a Chinese interface the font menu heads its list with a 中文字体 group that names these families in
 Chinese and shows a Chinese sample beside each, so they read as Chinese fonts rather than as more Latin ones.
 
+## Font import
+
+The Type tool's font menu folder button imports `.ttf`, `.otf`, `.ttc` and `.otc` files from
+Files, iCloud Drive and other document providers. Every family in the picked file joins the font
+list and the first is selected for the current text or the next text layer. Valid files are copied
+to `Application Support/PhotoComfy/Fonts` under a content-derived name and registered again at
+launch; malformed font data is rejected without saving a copy. The menu entry is available on the
+native shells with a persistent font directory and hidden on the web.
+
 ## Brush import
 
 Brush Settings › Brushes › the folder button imports Photoshop brush libraries (`.abr`), Procreate brushes

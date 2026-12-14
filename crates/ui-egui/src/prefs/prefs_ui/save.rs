@@ -8,6 +8,7 @@ pub fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
         load(app);
     }
     recovery(app);
+    crate::text::custom_fonts::restore(app);
     sync_rulers(app);
     sync_display_scale(app, ctx);
     sync_appearance(app, ctx);

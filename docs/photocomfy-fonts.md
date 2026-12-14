@@ -27,6 +27,15 @@ export PHOTOCOMFY_FONTS_DIR="$PWD/assets/font-packs/photocomfy-fonts"
 分组和样张由界面语言决定，与平台无关：英文等非 CJK 界面下菜单与原来完全一样。哪些字体进分组，嵌入字体看清单
 声明的 `scripts`（`Hans`、`Hant`、`Jpan`、`Hang`），系统字体看是否覆盖该文字的代表性字符。
 
+## 导入自己的字体
+
+Type 工具的字体菜单中，筛选按钮后的文件夹按钮用于导入用户自己的 `.ttf`、`.otf`、`.ttc` 和
+`.otc` 字体集（选项栏、字符样式和字形面板的字体菜单都有）。导入后，文件中的所有家族立即加入
+菜单，第一个家族用于当前文字或下一个新建文字图层；已使用这些家族的文字会重新渲染。有效副本保存
+在应用数据目录的 `Fonts/`（iOS 为 `Application Support/PhotoComfy/Fonts`，Android 为应用私有
+`files/Fonts`，桌面为配置目录下的 `Fonts`），启动时自动恢复。无法解析的文件会被拒绝且不保存；
+Web 端没有持久化字体目录，因此不显示导入入口。
+
 ## 字体列表
 
 界面文字的回退仍由 craft-fonts 的 Noto Sans CJK SC 负责；下表是 Type 工具里可以直接选用的家族。

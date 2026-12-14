@@ -498,6 +498,9 @@ pub struct Services {
     /// True when the last `clipboard_get_image` read had no clipboard to read, as in a Flatpak on
     /// Wayland (#5031), rather than a clipboard that holds no image. `None` where that can't happen.
     pub clipboard_unreadable: Option<ClipboardUnreadableFn>,
+    /// Where user-imported font files are kept (native app-data directory). `None` on the web,
+    /// whose persistent font store is not implemented; the font menu then hides Import Font….
+    pub font_import_dir: Option<std::path::PathBuf>,
     /// Preferences persistence: the platform config directory on native, browser storage on
     /// the web (see `prefs_ui`).
     pub load_prefs: Option<LoadTextFn>,

@@ -587,6 +587,7 @@ fn services() -> Services {
 /// opening the developer's real preset store when they only need the document services.
 fn attach_app_storage(services: &mut Services, app_support: &Path) {
     services.preset_store = Some(photocraft_engine::preset_store::open_dir_async(app_support.join("Presets")));
+    services.font_import_dir = Some(app_support.join("Fonts"));
     services.comfy_workflows_dir = Some(app_support.join("comfy_workflows"));
     services.plugin_import_dir = Some(app_support.join("Plugins"));
 }

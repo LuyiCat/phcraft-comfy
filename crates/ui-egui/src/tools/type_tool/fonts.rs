@@ -374,6 +374,12 @@ pub(crate) struct FontLibrary {
     pub styles: Option<Arc<HashMap<String, Vec<String>>>>,
     /// The user's own text for the preview at the top of the menu (else it shows a sample).
     pub preview_text: Option<String>,
+    /// Native directory for user-imported fonts; `None` hides Import Font… (web).
+    pub import_dir: Option<std::path::PathBuf>,
+    /// The menu's folder button was clicked; the owner starts the platform picker after drawing.
+    pub import_requested: bool,
+    /// A completed picker selected this family for the control that opened it.
+    pub imported: Option<String>,
 }
 
 /// The text the font menu's preview sets: the selected characters while typing, else the type
@@ -397,7 +403,12 @@ impl FontLibrary {
     pub(crate) fn of(app: &PhotocraftApp) -> Self {
         use photocraft_engine::font_library_cmds as lib;
         // The recent fonts are the shell's (`PhotocraftApp::note_recent_font`), the favourites the engine's.
-        Self { recent: app.ui.recent_fonts.clone(), favorites: lib::favorite_fonts(&app.session), ..Default::default() }
+        Self {
+            recent: app.ui.recent_fonts.clone(),
+            favorites: lib::favorite_fonts(&app.session),
+            import_dir: app.services.font_import_dir.clone(),
+            ..Default::default()
+        }
     }
 
     /// The style names a family's ">" expands to.
@@ -424,7 +435,9 @@ impl FontLibrary {
 pub(super) fn font_picker(app: &mut PhotocraftApp, ui: &mut egui::Ui, current: &mut String, width: f32) -> Option<Option<String>> {
     let preview = app.session.prefs().type_.font_preview;
     let mut library = FontLibrary { preview_text: preview_text(app), ..FontLibrary::of(app) };
+    library.imported = crate::text::custom_fonts::take_result(app, "type-font");
     let changed = family_picker_in(ui, "type-font", current, width, &families(), preview, &mut library);
+    start_import(app, "type-font", &mut library);
     let style = library.picked_style.take();
     library.finish(app);
     if !changed {
@@ -433,6 +446,22 @@ pub(super) fn font_picker(app: &mut PhotocraftApp, ui: &mut egui::Ui, current: &
     // Each family applied is recorded, an arrow step too, as `PhotocraftApp::note_recent_font` says.
     app.note_recent_font(current);
     Some(style)
+}
+
+/// Open the native font picker after the menu has drawn. The dialog is queued through the same
+/// asynchronous service as Brush Import, so showing it from inside egui cannot block the frame.
+pub(crate) fn start_import(app: &mut PhotocraftApp, salt: &str, library: &mut FontLibrary) {
+    if !library.import_requested {
+        return;
+    }
+    library.import_requested = false;
+    let Some(dir) = library.import_dir.clone() else { return };
+    if let Err(error) = crate::text::custom_fonts::pick(app, salt, dir)
+        && error != crate::file_dialog::CANCELLED
+    {
+        app.ui.status = error;
+        app.ui.status_error = true;
+    }
 }
 
 /// The font list's maximum height: it scrolls inside the menu, under the fixed preview and filters.
@@ -577,8 +606,18 @@ pub(crate) fn family_picker_in(
         }
         edit.opening = false;
     }
+    // The file picker answers on a later frame. Select its first family exactly as a row click
+    // would; the popup was closed when the system picker took over.
     let mut changed = false;
     let mut picked = false;
+    if let Some(family) = library.imported.take() {
+        changed = true;
+        current.clone_from(&family);
+        edit.text = label(current);
+        edit.query.clear();
+        edit.row = None;
+        edit.accepted = true;
+    }
     // The name is outside the popup: clicking it to move the caret keeps the list open.
     let close = if input.contains_pointer() { egui::PopupCloseBehavior::IgnoreClicks } else { egui::PopupCloseBehavior::CloseOnClickOutside };
     let response = crate::press_menu::show_with_close_behavior(&anchor, close, |ui, press| {
@@ -620,6 +659,10 @@ pub(crate) fn family_picker_in(
         ui.horizontal(|ui| {
             crate::font_filters::filter_buttons(ui, &mut filters);
             crate::font_filters::clear_all(ui, &mut filters);
+            if library.import_dir.is_some() && crate::icons::button(ui, "folder-open", 22.0, false, tl!("Import Font…")).clicked() {
+                library.import_requested = true;
+                ui.close();
+            }
         });
         let lookup = crate::font_filters::lookup_in(library.traits.clone());
         // No recent or script group while a filter is on: the filters narrow the alphabetical list alone.

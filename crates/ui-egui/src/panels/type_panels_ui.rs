@@ -412,7 +412,7 @@ fn options_editor(app: &mut PhotocraftApp, ui: &mut egui::Ui, paragraph: bool, s
             ui.add_enabled_ui(on, |ui| match kind {
                 "font" => {
                     let mut f = v.as_str().unwrap_or("").to_string();
-                    if family_picker(ui, &format!("style-font-{paragraph}-{id}"), &mut f, preview, &mut library) {
+                    if family_picker(app, ui, &format!("style-font-{paragraph}-{id}"), &mut f, preview, &mut library) {
                         // A style picked under the family's ">" comes with it.
                         set = Some(match library.picked_style.take() {
                             Some(style) => json!({ panel: f, "fontStyle": style }),
@@ -541,6 +541,7 @@ fn options_editor(app: &mut PhotocraftApp, ui: &mut egui::Ui, paragraph: bool, s
 
 /// Searchable family combo box, starring and listing first the fonts of `library`.
 fn family_picker(
+    app: &mut PhotocraftApp,
     ui: &mut egui::Ui,
     salt: &str,
     current: &mut String,
@@ -551,7 +552,9 @@ fn family_picker(
         return false;
     }
     let mut shown = if current.is_empty() { photocraft_text::fonts::DEFAULT_FAMILY.to_string() } else { current.clone() };
+    library.imported = crate::text::custom_fonts::take_result(app, salt);
     let changed = crate::type_tool::family_picker_in(ui, salt, &mut shown, 140.0, &crate::type_tool::families(), preview, library);
+    crate::type_tool::start_import(app, salt, library);
     if changed {
         *current = shown;
     }
@@ -646,7 +649,7 @@ pub fn glyphs_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         let mut f = family.clone();
         let mut library = crate::type_tool::FontLibrary::of(app);
-        let picked = family_picker(ui, "glyph-family", &mut f, app.session.prefs().type_.font_preview, &mut library);
+        let picked = family_picker(app, ui, "glyph-family", &mut f, app.session.prefs().type_.font_preview, &mut library);
         let picked_style = library.picked_style.take();
         library.finish(app);
         if picked {

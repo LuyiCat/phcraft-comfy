@@ -41,6 +41,8 @@ log = { workspace = true }
 # Display order of right-to-left labels (`bidi_text.rs`); already linked through usvg.
 unicode-bidi = "0.3"
 base64 = "0.23"
+# Content-addressed names for imported font files; pure Rust, also used by the engine's preset store.
+blake3 = { version = "1.8", default-features = false, features = ["pure"] }
 # Inflating the translation catalogs, stored deflated (build.rs); already linked through photocraft-io.
 flate2 = { workspace = true }
 web-time = { workspace = true }

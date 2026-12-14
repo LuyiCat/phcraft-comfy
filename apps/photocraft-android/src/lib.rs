@@ -324,6 +324,7 @@ mod shell {
                 let img = Image::from_u8(w, h, ChannelLayout::Rgba, rgba.to_vec()).map_err(|e| e.to_string())?;
                 photocraft_codecs::encode(&img, photocraft_codecs::Format::Png, &EncodeOptions::default()).map_err(|e| e.to_string())
             })),
+            font_import_dir: files_dir().map(|dir| dir.join("Fonts")),
             load_prefs: Some(Box::new(read_prefs)),
             save_prefs: Some(Box::new(write_prefs)),
             // Generation goes straight to the user's OpenAI-compatible Image API

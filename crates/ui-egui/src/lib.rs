@@ -703,6 +703,11 @@ pub struct PhotocraftApp {
     pub(crate) discard: Option<discard_ui::Prompt>,
     /// The Open or Save dialog in progress, and the action waiting on it (see `file_dialog`).
     pub(crate) file_dialog: Option<file_dialog::Pending>,
+    /// User-imported fonts have been restored (or there is no font store on this platform).
+    pub(crate) custom_fonts_loaded: bool,
+    /// Font-menu control that opened Import Font… and the family its completed picker selected.
+    pub(crate) font_import_target: Option<String>,
+    pub(crate) font_import_result: Option<Vec<String>>,
     /// A Save As or Save a Copy to a TIFF parked behind the TIFF Options prompt (see `tiff_options_ui`).
     pub(crate) tiff_options: Option<tiff_options_ui::Prompt>,
     /// The last TIFF Options compression and pyramid answer, where the next prompt starts. Session-only.

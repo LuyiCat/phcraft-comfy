@@ -1327,6 +1327,11 @@
 	Ignore All	全部略過
 	Image Size	影像尺寸
 	Import Brushes…	匯入筆刷…
+	Import Font…	匯入字體…
+	Choose a TrueType, OpenType or font collection file (.ttf, .otf, .ttc, .otc).	請選擇 TrueType、OpenType 或字體集檔案（.ttf、.otf、.ttc、.otc）。
+	This font is larger than 256 MB and can't be imported.	字體檔案超過 256 MB，無法匯入。
+	This file is not a readable TrueType or OpenType font.	這個檔案不是可讀取的 TrueType 或 OpenType 字體。
+	Imported {font} from {file}	已從 {file} 匯入字體 {font}
 	Gradient Preset Options	漸層預設選項
 	Import .GRD	匯入 .GRD
 	Choose a gradient file (.grd).	請選擇漸層檔案 (.grd)。
