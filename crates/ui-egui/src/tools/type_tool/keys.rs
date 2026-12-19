@@ -247,6 +247,10 @@ fn handle_pressed_key(
     match key {
         Key::Enter if modifiers.command && edit.edit.preedit.is_none() => commit_with(app, *modifiers),
         Key::Enter if modifiers.command => {} // IME owns confirmation until preedit ends.
+        // While an IME composition is active the Return key confirms the marked text or candidate
+        // through Ime events; a stray Enter key event (hardware bridge/winit) must not insert a
+        // line break into the middle of the preedit range.
+        Key::Enter if edit.edit.preedit.is_some() => {}
         Key::Enter => insert(app, "\n"),
         Key::Tab if !modifiers.command && !modifiers.alt && !modifiers.shift => {
             // egui queues focus navigation before this handler runs; consuming the

@@ -10,7 +10,25 @@ fn text(ptr: *const c_uchar, len: usize) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
+fn debug_trace(event: &egui::Event) {
+    if std::env::var_os("PHOTOCRAFT_DEBUG_IME").is_none() {
+        return;
+    }
+    match event {
+        egui::Event::Ime(egui::ImeEvent::Preedit { text, active_range_chars }) => {
+            eprintln!("PCIME-RUST queue Preedit {text:?} range={active_range_chars:?}");
+        }
+        egui::Event::Ime(egui::ImeEvent::Commit(text)) => eprintln!("PCIME-RUST queue Commit {text:?}"),
+        egui::Event::Text(text) => eprintln!("PCIME-RUST queue Text {text:?}"),
+        egui::Event::Key { key, pressed, repeat, .. } if *pressed => {
+            eprintln!("PCIME-RUST queue Key {key:?} pressed={pressed} repeat={repeat}");
+        }
+        _ => {}
+    }
+}
+
 fn push(event: egui::Event) {
+    debug_trace(&event);
     EVENTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(event);
 }
 

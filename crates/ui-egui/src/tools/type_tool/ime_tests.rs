@@ -1349,3 +1349,66 @@ fn document_replacement_cannot_reuse_the_previous_documents_reset() {
     run(&mut app, &ctx, vec![completed(second), preedit("が")]);
     assert!(layer_text(&app).contains("が"));
 }
+
+fn enter_pressed() -> egui::Event {
+    egui::Event::Key { key: egui::Key::Enter, physical_key: Some(egui::Key::Enter), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE }
+}
+
+fn empty_preedit_event() -> egui::Event {
+    egui::Event::Ime(egui::ImeEvent::Preedit { text: String::new(), active_range_chars: None })
+}
+
+#[test]
+fn ios_unmark_accepts_the_marked_reading_instead_of_deleting_it() {
+    // PCTextInput.unmarkText is what the Chinese Pinyin keyboard's Return key calls on an active
+    // composition. The fixed shim sends an empty preedit followed by a commit of the accepted
+    // marked string; the paired events must keep that reading on the canvas as committed text.
+    let ctx = context();
+    let mut app = app();
+    run(&mut app, &ctx, Vec::new());
+    run(&mut app, &ctx, vec![preedit("ni")]);
+    assert_eq!(layer_text(&app), "abcni");
+    assert!(app.ui.text_edit.as_ref().unwrap().preedit.is_some());
+
+    run(&mut app, &ctx, vec![empty_preedit_event(), egui::Event::Ime(egui::ImeEvent::Commit("ni".into()))]);
+    assert_eq!(layer_text(&app), "abcni", "Return/unmark accepts the marked pinyin instead of erasing it");
+    assert!(app.ui.text_edit.as_ref().unwrap().preedit.is_none(), "the accepted reading is committed");
+}
+
+#[test]
+fn ios_marked_candidate_commit_pair_replaces_the_reading_with_hanzi() {
+    // Tapping a candidate sends the same clear-then-commit pair with the chosen word.
+    let ctx = context();
+    let mut app = app();
+    run(&mut app, &ctx, Vec::new());
+    run(&mut app, &ctx, vec![preedit("ni")]);
+
+    run(&mut app, &ctx, vec![empty_preedit_event(), egui::Event::Ime(egui::ImeEvent::Commit("你".into()))]);
+    assert_eq!(layer_text(&app), "abc你");
+    assert!(app.ui.text_edit.as_ref().unwrap().preedit.is_none());
+}
+
+#[test]
+fn enter_while_composing_is_swallowed_and_keeps_the_preedit() {
+    // A stray Enter key event while the IME owns a composition must not insert a line break into
+    // the preedit range; confirmation arrives through Ime events.
+    let ctx = context();
+    let mut app = app();
+    run(&mut app, &ctx, Vec::new());
+    run(&mut app, &ctx, vec![preedit("ni")]);
+
+    run(&mut app, &ctx, vec![enter_pressed()]);
+    assert_eq!(layer_text(&app), "abcni", "no newline may split the active composition");
+    assert!(app.ui.text_edit.as_ref().unwrap().preedit.is_some());
+}
+
+#[test]
+fn plain_enter_without_composition_still_inserts_a_line_break() {
+    let ctx = context();
+    let mut app = app();
+    run(&mut app, &ctx, Vec::new());
+
+    run(&mut app, &ctx, vec![enter_pressed()]);
+    assert_eq!(layer_text(&app), "abc\n");
+    assert!(app.ui.text_edit.as_ref().unwrap().preedit.is_none());
+}

@@ -22,6 +22,28 @@ static void PCQueueCommit(NSString *text) {
     pc_ime_commit(bytes.bytes, bytes.length);
 }
 
+// Composition tracing for simulator keyboard runs. Off unless the launch environment sets
+// PHOTOCRAFT_DEBUG_IME, so typing on user devices stays quiet.
+static BOOL PCIMEDebugEnabled(void) {
+    static int enabled = -1;
+    if (enabled == -1) {
+        enabled = getenv("PHOTOCRAFT_DEBUG_IME") != NULL ? 1 : 0;
+    }
+    return enabled == 1;
+}
+
+static NSString *PCDebugEscape(NSString *text) {
+    if (text.length == 0) return @"";
+    return [[[text stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"]
+        stringByReplacingOccurrencesOfString:@"\n" withString:@"\\n"]
+        stringByReplacingOccurrencesOfString:@"\r" withString:@"\\r"];
+}
+
+#define PCIME_LOG(fmt, ...)                                                                                                      \
+    do {                                                                                                                         \
+        if (PCIMEDebugEnabled()) NSLog((@"PCIME " fmt), ##__VA_ARGS__);                                                         \
+    } while (0)
+
 @interface PCPosition : UITextPosition
 @property(nonatomic) NSUInteger offset;
 @end
@@ -113,6 +135,9 @@ static char PCTextInputStateKey;
 - (void)insertText:(NSString *)text {
     PCTextInputState *state = self.pc_textState;
     NSRange target = state.hasMarked ? state.marked : state.selected;
+    PCIME_LOG(@"insertText:\"%@\" hasMarked=%d target=%@ marked=%@ selected=%@ mirrorBefore=\"%@\"", PCDebugEscape(text),
+              state.hasMarked, NSStringFromRange(target), NSStringFromRange(state.marked), NSStringFromRange(state.selected),
+              PCDebugEscape(state.text));
     [self pc_replaceMirror:target withText:text];
     state.hasMarked = NO;
     if (target.length > 0 || state.marked.length > 0) {
@@ -122,11 +147,14 @@ static char PCTextInputStateKey;
         PCQueueText(text);
     }
     state.marked = NSMakeRange(0, 0);
+    PCIME_LOG(@"insertText done mirrorAfter=\"%@\" selected=%@", PCDebugEscape(state.text), NSStringFromRange(state.selected));
     [self setNeedsDisplay];
 }
 
 - (void)deleteBackward {
     PCTextInputState *state = self.pc_textState;
+    PCIME_LOG(@"deleteBackward hasMarked=%d marked=%@ selected=%@ mirror=\"%@\"", state.hasMarked, NSStringFromRange(state.marked),
+              NSStringFromRange(state.selected), PCDebugEscape(state.text));
     if (state.hasMarked) {
         [self pc_replaceMirror:state.marked withText:@""];
         state.hasMarked = NO;
@@ -162,7 +190,10 @@ static char PCTextInputStateKey;
 }
 
 - (void)setSelectedTextRange:(UITextRange *)range {
-    self.pc_textState.selected = [self pc_boundsOfRange:range];
+    NSRange bounds = [self pc_boundsOfRange:range];
+    PCIME_LOG(@"setSelectedTextRange:%@ (was %@) hasMarked=%d", NSStringFromRange(bounds), NSStringFromRange(self.pc_textState.selected),
+              self.pc_textState.hasMarked);
+    self.pc_textState.selected = bounds;
 }
 
 - (UITextRange *)markedTextRange {
@@ -182,6 +213,8 @@ static char PCTextInputStateKey;
     PCTextInputState *state = self.pc_textState;
     NSString *marked = markedText ?: @"";
     NSRange target = state.hasMarked ? state.marked : state.selected;
+    PCIME_LOG(@"setMarkedText:\"%@\" sel=%@ target=%@ hasMarked=%d mirrorBefore=\"%@\"", PCDebugEscape(marked),
+              NSStringFromRange(selectedRange), NSStringFromRange(target), state.hasMarked, PCDebugEscape(state.text));
     [self pc_replaceMirror:target withText:marked];
     state.hasMarked = marked.length > 0;
     state.marked = state.hasMarked ? NSMakeRange(target.location, marked.length) : NSMakeRange(0, 0);
@@ -189,16 +222,33 @@ static char PCTextInputStateKey;
     NSUInteger end = target.location + MIN(NSMaxRange(selectedRange), marked.length);
     state.selected = NSMakeRange(start, end - start);
     PCQueuePreedit(marked, NSMakeRange(MIN(selectedRange.location, marked.length), MIN(NSMaxRange(selectedRange), marked.length)));
+    PCIME_LOG(@"setMarkedText done marked=%@ selected=%@ mirrorAfter=\"%@\"", NSStringFromRange(state.marked),
+              NSStringFromRange(state.selected), PCDebugEscape(state.text));
     [self setNeedsDisplay];
 }
 
 - (void)unmarkText {
     PCTextInputState *state = self.pc_textState;
     if (state.hasMarked) {
+        // UITextInput contract: unmarkText ends the marked session, but the marked text stays in
+        // the document as accepted text. The Chinese Pinyin keyboard's Return key calls this while
+        // a composition is active; the old implementation only queued an empty preedit, which made
+        // the Type tool delete the whole composition ("回车后拼音和候选字一起消失"). Commit the
+        // exact marked substring instead, using the same clear-then-commit ordering as insertText:.
+        NSString *accepted = [state.text substringWithRange:state.marked];
+        NSRange acceptedRange = state.marked;
+        PCIME_LOG(@"unmarkText accept:\"%@\" range=%@ selected=%@ mirror=\"%@\"", PCDebugEscape(accepted),
+                  NSStringFromRange(acceptedRange), NSStringFromRange(state.selected), PCDebugEscape(state.text));
         state.hasMarked = NO;
         state.marked = NSMakeRange(0, 0);
+        state.selected = NSMakeRange(NSMaxRange(acceptedRange), 0);
         PCQueuePreedit(@"", NSMakeRange(0, 0));
+        if (accepted.length > 0) {
+            PCQueueCommit(accepted);
+        }
         [self setNeedsDisplay];
+    } else {
+        PCIME_LOG(@"unmarkText without marked text");
     }
 }
 
@@ -356,13 +406,16 @@ __attribute__((visibility("default"))) void pc_install_text_input(void) {
 // simulator run proves Chinese composition without a finger. Development builds only: build.rs
 // defines PC_TYPE_PROBE beside the default `aigc` feature, which App Store uploads leave out.
 
-// m:<marked>:<selection> sets marked text, i:<text> commits text, u unmarks, d is deleteBackward.
+// m:<marked>:<selection> sets marked text, i:<text> commits text, u unmarks (accepts the marked
+// string as ordinary text, like the Pinyin keyboard Return key), d is deleteBackward.
 static NSArray<NSString *> *PCProbeSteps(void) {
     return @[
         @"m:z:1", @"m:zh:2", @"m:zho:3", @"m:zhon:4", @"m:zhong:5", @"i:中",
         @"m:wen:3", @"i:文", @"m:ce:2", @"i:测", @"m:shi:3", @"i:试",
         @"d", @"d", @"m:zi:2", @"i:字", @"m:ti:2", @"i:体",
-        @"m:shu:3", @"u", @"i:书",
+        // Return on an active composition calls unmarkText and accepts the raw reading "shu";
+        // delete those three accepted letters, then commit the highlighted candidate 书.
+        @"m:shu:3", @"u", @"d", @"d", @"d", @"m:shu:3", @"i:书",
     ];
 }
 

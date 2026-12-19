@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import XCTest
 
 // A scripted UI probe for the simulator: plays a JSON list of steps (the file named by
@@ -61,7 +62,7 @@ final class UiProbeTests: XCTestCase {
         if !recordedFrames {
             recordedFrames = true
             let windows = app.windows.allElementsBoundByIndex.map { "\($0.frame) \($0.label)" }.joined(separator: "; ")
-            write("app.frame=\(app.frame) windows=[\(windows)]\n".data(using: .utf8)!, "frames.txt")
+            write("uiscreen=\(UIScreen.main.bounds) scale=\(UIScreen.main.scale) app.frame=\(app.frame) windows=[\(windows)]\n".data(using: .utf8)!, "frames.txt")
         }
         let env = ProcessInfo.processInfo.environment
         let parts = (env["PROBE_SCREEN"] ?? "834x1210").split(separator: "x")
