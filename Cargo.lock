@@ -7058,7 +7058,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "arboard",
  "async-io",
@@ -7123,7 +7123,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-algo"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "craft",
  "craft-develop",
@@ -7143,7 +7143,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-android"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -7168,7 +7168,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-automation"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "base64 0.23.1",
  "cap-std",
@@ -7205,7 +7205,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-cli"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "clap",
  "clap_complete",
@@ -7233,7 +7233,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-color"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "craft-cms",
  "craft-tracked",
@@ -7243,7 +7243,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-compose"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "craft-cms",
  "craft-develop",
@@ -7262,7 +7262,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-doc"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "craft",
  "craft-tracked",
@@ -7277,7 +7277,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-engine"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "blake3",
  "craft-affinity",
@@ -7311,7 +7311,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-engine-core"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -7366,7 +7366,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-engine-paint"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "craft-cms",
  "craft-image-codecs",
@@ -7387,7 +7387,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-engine-vector"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -7416,7 +7416,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-format"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "blake3",
  "craft-image-codecs",
@@ -7443,7 +7443,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-geom"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "craft-tracked",
  "craft-ui-macros",
@@ -7452,7 +7452,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-gpu"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "bytemuck",
  "craft-cms",
@@ -7474,7 +7474,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-io"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "blake3",
  "chrono",
@@ -7531,7 +7531,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-ios"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "base64 0.23.1",
  "cc",
@@ -7555,7 +7555,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-oil-round-proof"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "photocraft-algo",
  "rayon",
@@ -7563,7 +7563,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-ops"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "craft-tracked",
  "craft-ui-macros",
@@ -7572,7 +7572,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-paint"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "base64 0.23.1",
  "craft-cms",
@@ -7589,7 +7589,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-plugins"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "photocraft-color",
  "photocraft-geom",
@@ -7605,7 +7605,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-raster"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "craft-tracked",
  "craft-ui-macros",
@@ -7624,7 +7624,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-raw"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "craft-develop",
  "craft-image-codecs",
@@ -7639,7 +7639,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-testkit"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "memory-stats",
  "naga",
@@ -7649,7 +7649,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-text"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "base64 0.23.1",
  "craft",
@@ -7671,7 +7671,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-ui-base"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "craft",
  "craft-i18n",
@@ -7683,7 +7683,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-ui-egui"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -7738,7 +7738,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-vector"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "photocraft-color",
  "photocraft-doc",
@@ -7749,7 +7749,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-web"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "craft-image-codecs",
  "craft-psd",
@@ -7772,7 +7772,7 @@ dependencies = [
 
 [[package]]
 name = "photocraft-web-boot"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "flate2",
  "js-sys",
@@ -11643,7 +11643,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "chrono",
  "craft",
