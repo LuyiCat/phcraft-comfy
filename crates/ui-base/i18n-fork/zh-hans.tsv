@@ -1,0 +1,28 @@
+	Place From	置入来源
+	Photo Library	照片图库
+	Files…	文件…
+	Import Font…	导入字体…
+	Choose a TrueType, OpenType or font collection file (.ttf, .otf, .ttc, .otc).	请选择 TrueType、OpenType 或字体集文件（.ttf、.otf、.ttc、.otc）。
+	This font is larger than 256 MB and can't be imported.	字体文件超过 256 MB，无法导入。
+	This file is not a readable TrueType or OpenType font.	这个文件不是可读取的 TrueType 或 OpenType 字体。
+	Imported {font} from {file}	已从 {file} 导入字体 {font}
+	Import brushes (.abr, .brushset, .brush)	导入画笔（.abr、.brushset、.brush）
+	Import Brushes… (.abr, .brushset, .brush or image)	导入画笔… (.abr, .brushset, .brush 或图像)
+	Replace writes over the existing file; Cancel keeps it.	替换会覆盖现有文件；取消则保留它。
+	Use Tab and Shift+Tab to move between controls. Enter or Space activates the focused control.	使用 Tab 和 Shift+Tab 在控件之间移动，按 Enter 或空格激活当前控件。
+	Arrow keys nudge a selection or layer. Space-drag pans the canvas. Hold Option while using a painting tool to sample a colour.	方向键可微移选区或图层。按住空格拖动可平移画布；使用绘画工具时按住 Option 可取色。
+	Multi-Select	多选
+	Select {layer}	选择{layer}
+	Painting needs the Apple Pencil	绘画、填充和选区需要使用 Apple Pencil
+	Drawing, filling and selecting are not available on this device	此设备不支持绘画、填充和选区
+	Chinese fonts	中文字体
+	Japanese fonts	日文字体
+	Korean fonts	韩文字体
+@plural	The brush group “{group}” already has {n} brush of yours.|The brush group “{group}” already has {n} brushes of yours.	画笔组“{group}”中已有 {n} 个你的画笔。
+@plural	The gradient group “{group}” already exists ({n} gradient).|The gradient group “{group}” already exists ({n} gradients).	渐变组“{group}”已存在（{n} 个渐变）。
+	Import as New Group	导入为新组
+	Import as New Group keeps “{group}” and adds the file as a new group beside it.	“导入为新组”保留“{group}”，并把文件作为新组添加在它旁边。
+	Replace deletes everything in “{group}” first, including presets you edited or moved there. This can't be undone.	“替换”会先删除“{group}”中的全部内容，包括你在其中编辑或移入的预设。此操作无法撤销。
+	Answer the open import question first, then import this file again.	请先回答已打开的导入询问，然后再次导入此文件。
+	No import is waiting. Import the file again.	没有等待中的导入。请重新导入该文件。
+	Import Gradients	导入渐变

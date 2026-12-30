@@ -45,9 +45,8 @@ mod shell {
     use std::sync::{Arc, OnceLock};
 
     use crate::long_press::LongPress;
-    use photocraft_codecs::{ChannelLayout, EncodeOptions, Image};
     use photocraft_doc::Document;
-    use photocraft_ui_egui::theme::ThemeKind;
+    use photocraft_ui_egui::theme::AppTheme;
     use photocraft_ui_egui::{FileDialogRequest, FileStamp, PhotocraftApp, Services};
     use winit::platform::android::activity::AndroidApp;
 
@@ -188,7 +187,7 @@ mod shell {
     /// (`apps/photocraft-web/src/web.rs`), with Android's input quirk handled first. The
     /// in-app file browser draws over the app when a dialog is pending.
     struct AndroidShell {
-        app: PhotocraftApp,
+        app: Box<PhotocraftApp>,
         browser: Arc<Browser>,
         frames: u32,
         /// Long-press → the synthesized right-click that opens the context menus, the same
@@ -198,7 +197,7 @@ mod shell {
 
     impl AndroidShell {
         fn new(cc: &eframe::CreationContext<'_>, browser: Arc<Browser>) -> Self {
-            PhotocraftApp::setup_context(&cc.egui_ctx, ThemeKind::Pro);
+            PhotocraftApp::setup_context(&cc.egui_ctx, AppTheme::pro());
             // The copy side of the OS clipboard bridge (src/clipboard.rs): the app's text copies
             // reach the system clipboard, which egui-winit cannot do on Android.
             cc.egui_ctx.add_plugin(photocraft_ui_egui::system_clipboard::CopySync::new(crate::clipboard::bridge()));
@@ -277,7 +276,6 @@ mod shell {
             }
             self.frames += 1;
             self.app.logic_frame(ctx, frame);
-            self.app.finish_type_reset_logic(ctx);
         }
 
         fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -291,7 +289,6 @@ mod shell {
                 log::error!("open settings: {e}");
             }
             self.app.ui_frame(ui, frame);
-            self.app.finish_type_reset_pass(ui.ctx());
         }
     }
 
@@ -320,13 +317,9 @@ mod shell {
                     _ => false,
                 }
             })),
-            encode_png: Some(Box::new(|w, h, rgba| {
-                let img = Image::from_u8(w, h, ChannelLayout::Rgba, rgba.to_vec()).map_err(|e| e.to_string())?;
-                photocraft_codecs::encode(&img, photocraft_codecs::Format::Png, &EncodeOptions::default()).map_err(|e| e.to_string())
-            })),
             font_import_dir: files_dir().map(|dir| dir.join("Fonts")),
-            load_prefs: Some(Box::new(read_prefs)),
-            save_prefs: Some(Box::new(write_prefs)),
+            save_dialog_unconfirmed: true,
+            settings: Some(settings_store()),
             // Generation goes straight to the user's OpenAI-compatible Image API
             // (src/api_gen.rs, the iPad app's backend), not through a ComfyUI server: the
             // endpoint, model and key are Preferences ▸ Integrations (editable in the
@@ -365,15 +358,24 @@ mod shell {
 
     const PREFS_FILE: &str = "preferences.json";
 
-    fn read_prefs() -> Option<String> {
-        std::fs::read_to_string(files_dir()?.join(PREFS_FILE)).ok()
+    fn settings_store() -> (craft::settings::SettingsStore<photocraft_engine::prefs::SavedPrefs>, craft::settings::LoadReport) {
+        let location = files_dir().map_or(craft::settings::Location::Memory, craft::settings::Location::Dir);
+        let legacy = files_dir()
+            .map(|dir| vec![craft::settings::LegacyFile { paths: vec![dir.join(PREFS_FILE)], parse: parse_android_prefs }])
+            .unwrap_or_default();
+        craft::settings::SettingsStore::open_with(craft::settings::OpenOptions::new(location).legacy(legacy))
     }
 
-    fn write_prefs(text: &str) -> Result<(), String> {
-        let dir = files_dir().ok_or("no files directory")?;
-        // Write beside the file and rename, so a crash mid-write can't corrupt the preferences.
-        let tmp = dir.join(format!("{PREFS_FILE}.tmp"));
-        std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
-        std::fs::rename(&tmp, dir.join(PREFS_FILE)).map_err(|e| e.to_string())
+    fn parse_android_prefs(
+        reads: &[craft::settings::migrate::LegacyInput<'_>],
+    ) -> Result<(photocraft_engine::prefs::SavedPrefs, Vec<craft::settings::SectionError>), String> {
+        match reads.first() {
+            Some(Ok(Some(bytes))) => {
+                let text = std::str::from_utf8(bytes).map_err(|e| format!("preferences: {e}"))?;
+                photocraft_engine::prefs::parse_legacy_prefs(text.as_bytes())
+            }
+            Some(Ok(None)) | None => Err(format!("{PREFS_FILE} is missing")),
+            Some(Err(e)) => Err(format!("{PREFS_FILE}: {e}")),
+        }
     }
 }

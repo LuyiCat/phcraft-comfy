@@ -239,7 +239,7 @@ mod tests {
         app.keyboard.set_connected(true);
         app.keyboard.set_help_open(true);
         let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1100.0, 760.0)).build_ui_state(
-            |ui, app: &mut PhotocraftApp| {
+            |ui, app: &mut Box<PhotocraftApp>| {
                 crate::i18n::set_current(crate::i18n::Lang::EN);
                 help_window(app, ui.ctx());
             },

@@ -123,6 +123,24 @@ if [ -z "${PHOTOCOMFY_FONTS_DIR:-}" ]; then
 fi
 export PHOTOCOMFY_FONTS_REQUIRED=1
 
+# The interface translations (crates/ui-base/build.rs): a checkout of storytold/craft-i18n at the
+# commit in craft-i18n.rev. The ignored project checkout (`craft-i18n/`) is picked up first; the
+# sibling checkout remains a fallback. CRAFT_I18N_DIR set outside wins.
+if [ -z "${CRAFT_I18N_DIR:-}" ]; then
+    for candidate in "$REPO/craft-i18n" "$REPO/../craft-i18n"; do
+        if [ -d "$candidate/locales" ]; then
+            CRAFT_I18N_DIR="$(cd "$candidate" && pwd)"
+            export CRAFT_I18N_DIR
+            break
+        fi
+    done
+fi
+if [ -z "${CRAFT_I18N_DIR:-}" ]; then
+    echo "error: interface translations are required. Check out storytold/craft-i18n at $(cat "$REPO/craft-i18n.rev" 2>/dev/null) into $REPO/craft-i18n or set CRAFT_I18N_DIR." >&2
+    exit 1
+fi
+export CRAFT_I18N_REQUIRED=1
+
 VERSION="$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
 # Cargo writes the version with three numbers (1.2.0); the release version is two-part (1.2).
 VERSION="${VERSION%.0}"

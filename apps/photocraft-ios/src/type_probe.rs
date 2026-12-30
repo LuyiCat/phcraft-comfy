@@ -69,8 +69,7 @@ fn start_edit(app: &mut PhotocraftApp) {
     app.ui.tool = Tool::Type;
     let (w, h) = app.session.active().map_or((1024.0, 768.0), |st| (f64::from(st.doc.size.width), f64::from(st.doc.size.height)));
     let at = [w / 2.0, h / 2.0];
-    type_tool::pointer_down(app, at[0], at[1], Modifiers::NONE);
-    type_tool::pointer_up(app, at, at);
+    type_tool::probe_start_point_text(app, at);
 }
 
 /// `PHOTOCRAFT_FONT_SPECIMEN`: one line of Chinese per embedded CJK font family.

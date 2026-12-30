@@ -58,7 +58,7 @@ fn reads_a_brush_that_draws_with_a_shape_of_procreates_own() {
     assert_eq!((p.group.as_str(), p.builtin), ("Kit", false));
     let b = &p.brush;
     // The image isn't in the file: a hard round tip stands in, and it's reported.
-    assert_eq!((b.tip.clone(), b.hardness, b.roundness), (TipShape::Round, 1.0, 1.0));
+    assert_eq!(((*b.tip).clone(), b.hardness, b.roundness), (TipShape::Round, 1.0, 1.0));
     // (minSize + paintSize × (maxSize − minSize)) × 500.
     assert!(close(b.size, 225.0), "{}", b.size);
     assert!(close(b.spacing, 1.0) && b.spacing_enabled, "{}", b.spacing);
@@ -122,7 +122,7 @@ fn reads_the_shape_and_grain_images() {
     assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
     let b = &imported.presets[0].brush;
     // White paints; the brush inverts its shape, so the frame paints and the middle doesn't.
-    let TipShape::Sampled(tip) = &b.tip else { panic!("a sampled tip expected") };
+    let TipShape::Sampled(tip) = &*b.tip else { panic!("a sampled tip expected") };
     assert_eq!((tip.width, tip.height), (64, 32));
     assert_eq!((tip.get(0, 0), tip.get(32, 16)), (1.0, 0.0));
     assert!((b.angle - 90.0).abs() < 1e-3, "{}", b.angle);
@@ -195,7 +195,7 @@ fn reads_a_set_in_its_own_order() {
     assert_eq!(names(&imported), ["Beta", "Gamma", "Alpha"]);
     assert!(imported.presets.iter().all(|p| p.group == "Set" && !p.builtin));
     let brush = &imported.presets[0].brush;
-    assert!(matches!(brush.tip, TipShape::Sampled(_)));
+    assert!(matches!(&*brush.tip, TipShape::Sampled(_)));
     assert!(brush.dual_brush.enabled, "a combined brush's second brush becomes a Dual Brush tip");
     assert!((brush.dual_brush.hardness, brush.dual_brush.size) == (0.0, 50.0));
     assert!(close(brush.dual_brush.spacing, 0.729_43 * 0.5f64.powf(0.4558) as f32));
@@ -275,7 +275,7 @@ fn reports_progress_and_stops_when_cancelled() {
 fn downsamples_large_shapes() {
     let brush = named("Big", &[]).with_shape(stamp_png(2048, 1024));
     let imported = read_brushset(&brush.file(), "Set").unwrap();
-    let TipShape::Sampled(tip) = &imported.presets[0].brush.tip else { panic!("a sampled tip expected") };
+    let TipShape::Sampled(tip) = &*imported.presets[0].brush.tip else { panic!("a sampled tip expected") };
     assert_eq!((tip.width, tip.height), (MAX_SHAPE_EDGE, MAX_SHAPE_EDGE / 2));
     assert_eq!((tip.get(0, 0), tip.get(512, 256)), (0.0, 1.0));
 }
@@ -485,7 +485,7 @@ fn reads_the_real_samples() {
                 p.name,
                 b.size,
                 b.spacing,
-                if matches!(b.tip, TipShape::Sampled(_)) { "sampled" } else { "round" },
+                if matches!(&*b.tip, TipShape::Sampled(_)) { "sampled" } else { "round" },
                 b.hardness,
                 b.shape_dynamics.size,
                 (b.texture.enabled, b.texture.pattern.bitmap().map(|g| (g.width, g.height)), b.texture.scale),
@@ -511,6 +511,6 @@ fn a_nil_name_is_no_image() {
     let imported = read_brushset(&plain.file(), "Set").unwrap();
     assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
     let b = &imported.presets[0].brush;
-    assert_eq!((b.tip.clone(), b.hardness), (TipShape::Round, 1.0));
+    assert_eq!(((*b.tip).clone(), b.hardness), (TipShape::Round, 1.0));
     assert!(!b.texture.enabled);
 }

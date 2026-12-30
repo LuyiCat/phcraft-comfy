@@ -1,0 +1,28 @@
+	Place From	置入來源
+	Photo Library	照片圖庫
+	Files…	檔案…
+	Import Font…	匯入字體…
+	Choose a TrueType, OpenType or font collection file (.ttf, .otf, .ttc, .otc).	請選擇 TrueType、OpenType 或字體集檔案（.ttf、.otf、.ttc、.otc）。
+	This font is larger than 256 MB and can't be imported.	字體檔案超過 256 MB，無法匯入。
+	This file is not a readable TrueType or OpenType font.	這個檔案不是可讀取的 TrueType 或 OpenType 字體。
+	Imported {font} from {file}	已從 {file} 匯入字體 {font}
+	Import brushes (.abr, .brushset, .brush)	匯入筆刷 (.abr, .brushset, .brush)
+	Import Brushes… (.abr, .brushset, .brush or image)	匯入筆刷… (.abr, .brushset, .brush 或影像)
+	Replace writes over the existing file; Cancel keeps it.	取代會覆蓋現有檔案；取消則保留它。
+	Use Tab and Shift+Tab to move between controls. Enter or Space activates the focused control.	使用 Tab 和 Shift+Tab 在控制項之間移動，按 Enter 或空白鍵啟用目前控制項。
+	Arrow keys nudge a selection or layer. Space-drag pans the canvas. Hold Option while using a painting tool to sample a colour.	方向鍵可微移選取範圍或圖層。按住空白鍵拖動可平移畫布；使用繪畫工具時按住 Option 可取色。
+	Multi-Select	多選
+	Select {layer}	選取{layer}
+	Painting needs the Apple Pencil	繪畫、填色和選取範圍需要使用 Apple Pencil
+	Drawing, filling and selecting are not available on this device	此裝置不支援繪畫、填色和選取範圍
+	Chinese fonts	中文字體
+	Japanese fonts	日文字體
+	Korean fonts	韓文字體
+@plural	The brush group “{group}” already has {n} brush of yours.|The brush group “{group}” already has {n} brushes of yours.	筆刷群組「{group}」中已有 {n} 支你的筆刷。
+@plural	The gradient group “{group}” already exists ({n} gradient).|The gradient group “{group}” already exists ({n} gradients).	漸層群組「{group}」已存在（{n} 個漸層）。
+	Import as New Group	匯入為新群組
+	Import as New Group keeps “{group}” and adds the file as a new group beside it.	「匯入為新群組」會保留「{group}」，並將檔案加入為旁邊的新群組。
+	Replace deletes everything in “{group}” first, including presets you edited or moved there. This can't be undone.	「取代」會先刪除「{group}」中的所有內容，包括你在其中編輯或移入的預設集。此操作無法復原。
+	Answer the open import question first, then import this file again.	請先回答開啟中的匯入問題，然後再次匯入此檔案。
+	No import is waiting. Import the file again.	沒有等待中的匯入。請再次匯入該檔案。
+	Import Gradients	匯入漸層

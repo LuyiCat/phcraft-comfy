@@ -6,9 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
-use photocraft_codecs::{ChannelLayout, EncodeOptions, Image};
 use photocraft_doc::Document;
-use photocraft_ui_egui::theme::ThemeKind;
+use photocraft_ui_egui::theme::AppTheme;
 
 // The last tap's received position, painted as a crosshair under `PHOTOCRAFT_DEBUG_IOS`.
 thread_local! {
@@ -257,7 +256,7 @@ fn native_options() -> eframe::NativeOptions {
 /// Wraps [`PhotocraftApp`] to hand it each frame, as the web runner does
 /// (`apps/photocraft-web/src/web.rs`), with iPad input quirks handled first.
 struct IosShell {
-    app: PhotocraftApp,
+    app: Box<PhotocraftApp>,
     frames: u32,
     /// Long-press → the synthesized right-click that opens the context menus (long_press.rs).
     long_press: long_press::LongPress,
@@ -282,7 +281,7 @@ impl IosShell {
         if let Some(mtm) = objc2::MainThreadMarker::new() {
             objc2_ui_kit::UIApplication::sharedApplication(mtm).setIdleTimerDisabled(true);
         }
-        PhotocraftApp::setup_context(&cc.egui_ctx, ThemeKind::Pro);
+        PhotocraftApp::setup_context(&cc.egui_ctx, AppTheme::pro());
         // The copy side of the OS clipboard bridge (src/clipboard.rs): the app's text copies
         // reach the system pasteboard, which egui-winit cannot do on iOS.
         cc.egui_ctx.add_plugin(photocraft_ui_egui::system_clipboard::CopySync::new(clipboard::bridge()));
@@ -501,7 +500,6 @@ impl eframe::App for IosShell {
             ));
         }
         self.app.logic_frame(ctx, frame);
-        self.app.finish_type_reset_logic(ctx);
         // A replayed touch generates no event of its own: keep the frames coming (draw_probe.rs).
         #[cfg(all(target_os = "ios", feature = "aigc"))]
         if self.probe_on {
@@ -516,7 +514,6 @@ impl eframe::App for IosShell {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.app.ui_frame(ui, frame);
-        self.app.finish_type_reset_pass(ui.ctx());
         // `PHOTOCRAFT_DEBUG_IOS`: a crosshair at the position the last tap was RECEIVED at,
         // for ~3 s — one screenshot then shows the finger's intent and the app's belief.
         if std::env::var_os("PHOTOCRAFT_DEBUG_IOS").is_some() {
@@ -582,6 +579,7 @@ fn repair_missing_screen_rect(raw_input: &mut egui::RawInput) {
 
 fn services() -> Services {
     let mut services = services_in(documents_dir());
+    services.settings = Some(settings_store());
     if let Some(dir) = app_support_dir() {
         attach_app_storage(&mut services, &dir);
     }
@@ -647,12 +645,6 @@ fn services_in(documents: Option<PathBuf>) -> Services {
         same_file: Some(Box::new(|a: &str, b: &str| same_entry(Path::new(a), Path::new(b)))),
         // The answer above is immediate: no native panel asks whether to replace the file.
         save_dialog_unconfirmed: true,
-        encode_png: Some(Box::new(|w, h, rgba| {
-            let img = Image::from_u8(w, h, ChannelLayout::Rgba, rgba.to_vec()).map_err(|e| e.to_string())?;
-            photocraft_codecs::encode(&img, photocraft_codecs::Format::Png, &EncodeOptions::default()).map_err(|e| e.to_string())
-        })),
-        load_prefs: Some(Box::new(read_prefs)),
-        save_prefs: Some(Box::new(write_prefs)),
         // Generation goes straight to the user's OpenAI-compatible Image API (src/api_gen.rs),
         // not through a ComfyUI server: the endpoint, model and key are Preferences ▸ Integrations
         // (editable in the generation panel), and results persist in the container like the
@@ -684,42 +676,47 @@ fn app_support_dir() -> Option<PathBuf> {
     Some(dir)
 }
 
-fn read_prefs() -> Option<String> {
-    let text = std::fs::read_to_string(app_support_dir()?.join(PREFS_FILE)).ok()?;
-    #[cfg(not(feature = "aigc"))]
-    {
-        // A build without `aigc` can share a container with a build that saved Image API
-        // settings. It must not consume or rewrite those settings.
-        let mut value = serde_json::from_str::<serde_json::Value>(&text).ok()?;
-        if let Some(integrations) = value.get_mut("integrations").and_then(serde_json::Value::as_object_mut) {
-            integrations.remove("imageApiBase");
-            integrations.remove("imageApiKey");
-            integrations.remove("imageApiModel");
-        }
-        serde_json::to_string(&value).ok()
-    }
-    #[cfg(feature = "aigc")]
-    // The rows the export-sheet design left pointing at a bare name get their real Documents
-    // path now (see `migrate_recent`). No Documents folder: the text stays as it was.
-    {
-        Some(match documents_dir() {
-            Some(dir) => migrate_recent_in_prefs(&text, &dir),
-            None => text,
-        })
-    }
+fn settings_store() -> (craft::settings::SettingsStore<photocraft_engine::prefs::SavedPrefs>, craft::settings::LoadReport) {
+    let dir = app_support_dir();
+    let location = dir.as_ref().map_or(craft::settings::Location::Memory, |dir| craft::settings::Location::Dir(dir.clone()));
+    let legacy = dir
+        .map(|dir| vec![craft::settings::LegacyFile { paths: vec![dir.join(PREFS_FILE)], parse: parse_ios_prefs }])
+        .unwrap_or_default();
+    craft::settings::SettingsStore::open_with(craft::settings::OpenOptions::new(location).legacy(legacy))
 }
 
-fn write_prefs(text: &str) -> Result<(), String> {
-    let dir = app_support_dir().ok_or("no Application Support directory")?;
-    // Write beside the file and rename, so a crash mid-write can't corrupt the preferences.
-    let tmp = dir.join(format!("{PREFS_FILE}.tmp"));
-    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, dir.join(PREFS_FILE)).map_err(|e| e.to_string())
+fn parse_ios_prefs(
+    reads: &[craft::settings::migrate::LegacyInput<'_>],
+) -> Result<(photocraft_engine::prefs::SavedPrefs, Vec<craft::settings::SectionError>), String> {
+    match reads.first() {
+        Some(Ok(Some(bytes))) => {
+            let text = std::str::from_utf8(bytes).map_err(|e| format!("preferences: {e}"))?;
+            #[cfg(feature = "aigc")]
+            let text = match documents_dir() {
+                Some(dir) => migrate_recent_in_prefs(text, &dir),
+                None => text.to_string(),
+            };
+            #[cfg(not(feature = "aigc"))]
+            let text = {
+                let mut value: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("preferences: {e}"))?;
+                if let Some(integrations) = value.get_mut("integrations").and_then(serde_json::Value::as_object_mut) {
+                    integrations.remove("imageApiBase");
+                    integrations.remove("imageApiKey");
+                    integrations.remove("imageApiModel");
+                }
+                serde_json::to_string(&value).map_err(|e| format!("preferences: {e}"))?
+            };
+            photocraft_engine::prefs::parse_legacy_prefs(text.as_bytes())
+        }
+        Some(Ok(None)) | None => Err(format!("{PREFS_FILE} is missing")),
+        Some(Err(e)) => Err(format!("{PREFS_FILE}: {e}")),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use photocraft_engine::preset_store::PresetStoreExt;
 
     /// A stand-in for the container's Documents (the tests never touch the real one).
     fn documents() -> PathBuf {
@@ -782,12 +779,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let mut services = services_in(Some(dir.clone()));
         // Never read or write the developer's real preferences from a test.
-        services.load_prefs = None;
-        services.save_prefs = None;
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), services);
         app.run("file.new", serde_json::json!({"width": 16, "height": 16, "name": "Untitled-1", "background": "white"})).unwrap();
-        app.save_as(None).unwrap();
-        app.poll_file_dialog(&egui::Context::default(), None);
+        photocraft_ui_egui::menus::invoke(&mut app, &egui::Context::default(), "file.save", serde_json::json!({})).unwrap();
+        app.poll_file_dialog();
 
         let path = dir.join("Untitled-1.psd").to_string_lossy().into_owned();
         let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("no save at {path}: {e} (status: {})", app.ui.status));
@@ -811,12 +806,13 @@ mod tests {
         // through the app's replace prompt instead of overwriting silently.
         let first = std::fs::read(&path).unwrap();
         app.run("file.new", serde_json::json!({"width": 8, "height": 8, "name": "Untitled-1", "background": "white"})).unwrap();
-        app.save_as(None).unwrap();
-        app.poll_file_dialog(&egui::Context::default(), None);
+        photocraft_ui_egui::menus::invoke(&mut app, &egui::Context::default(), "file.save", serde_json::json!({})).unwrap();
+        app.poll_file_dialog();
         assert!(app.file_dialog_open(), "the save waits for the replace answer");
         assert_eq!(std::fs::read(&path).unwrap(), first, "nothing is written before the answer");
-        let id = app.ui.dialogs.last().map(|d| d.id).expect("the replace prompt is open");
-        photocraft_ui_egui::dialogs::confirm(&mut app, id).unwrap();
+        let id = app.top_dialog().expect("the replace prompt is open");
+        photocraft_ui_egui::dialogs::confirm(&mut app, &egui::Context::default(), id).unwrap();
+        app.poll_file_dialog();
         assert_ne!(std::fs::read(&path).unwrap(), first, "Replace writes the new document");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -830,8 +826,6 @@ mod tests {
         let root = std::env::temp_dir().join(format!("photocraft-ios-presets-{}-{unique}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let mut services = services_in(None);
-        services.load_prefs = None;
-        services.save_prefs = None;
         attach_app_storage(&mut services, &root);
         assert_eq!(services.comfy_workflows_dir.as_deref(), Some(root.join("comfy_workflows").as_path()));
         assert_eq!(services.plugin_import_dir.as_deref(), Some(root.join("Plugins").as_path()));

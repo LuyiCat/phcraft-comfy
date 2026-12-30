@@ -1,9 +1,8 @@
 diff --git a/crates/egui-winit/src/lib.rs b/crates/egui-winit/src/lib.rs
-index 8e7315ad..f4523dbc 100644
 --- a/crates/egui-winit/src/lib.rs
 +++ b/crates/egui-winit/src/lib.rs
-@@ -56,6 +56,8 @@ mod ime_reset;
- mod ime_surrounding;
+@@ -64,6 +64,8 @@
+ mod native_key_token_tests;
  mod output_selector;
  mod safe_area;
 +
@@ -11,7 +10,7 @@ index 8e7315ad..f4523dbc 100644
  mod window_settings;
  
  pub use window_settings::{WindowGeometry, WindowSettings};
-@@ -2095,6 +2097,22 @@ impl State {
+@@ -2191,6 +2193,22 @@
              .or_default()
              .native_pixels_per_point = Some(window.scale_factor() as f32);
  
@@ -31,28 +30,27 @@ index 8e7315ad..f4523dbc 100644
 +            }));
 +        }
 +
-         self.egui_input.take()
-     }
+         self.ime_reset.drain_retired(&mut self.egui_input.events);
  
-@@ -2143,10 +2161,9 @@ impl State {
+         self.egui_input.take()
+@@ -2265,10 +2283,9 @@
              | WindowEvent::ScaleFactorChanged { .. }
              | WindowEvent::Focused(true)
              | WindowEvent::Occluded(false) => {
 -                // Once winit v0.31 has been released this can be reworked to get the safe area from
 -                // `Window::safe_area`, and updated from a new event which is being discussed in
 -                // https://github.com/rust-windowing/winit/issues/3911.
--                self.egui_input_mut().safe_area_insets = Some(safe_area::get_safe_area_insets());
+-                self.egui_input.safe_area_insets = Some(safe_area::get_safe_area_insets());
 +                // The safe area is refreshed (and converted to egui points) every frame in
-+                // `take_egui_input`; writing the raw UIKit-point value here fought it.
++                // `take_input`; writing the raw UIKit-point value here fought it.
 +                ();
              }
              _ => {}
          }
 diff --git a/crates/egui/src/context.rs b/crates/egui/src/context.rs
-index 96442019..7fd84787 100644
 --- a/crates/egui/src/context.rs
 +++ b/crates/egui/src/context.rs
-@@ -478,17 +478,13 @@ impl ContextImpl {
+@@ -497,17 +497,13 @@
          let viewport = self.viewports.entry(viewport_id).or_default();
  
          if is_outermost_viewport && let Some(new_zoom_factor) = self.new_zoom_factor.take() {

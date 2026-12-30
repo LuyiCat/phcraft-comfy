@@ -7,8 +7,10 @@
 //! `view.screenMode.standard`, so the menu's checkmark follows. The button mirrors the
 //! quick-actions column's card, at the opposite corner.
 
-use super::{PhotocraftApp, Tokens, icons, json, pos2, vec2};
-use egui::{Order, Rect, Stroke, StrokeKind};
+use crate::theme::Tokens;
+use crate::{PhotocraftApp, icons};
+use egui::{Order, Rect, Stroke, StrokeKind, pos2, vec2};
+use serde_json::json;
 
 /// The button's touch target and the card padding, as in the quick-actions column.
 const SIZE: f32 = 40.0;
@@ -19,7 +21,7 @@ const MARGIN: f32 = 12.0;
 /// The chip, over the canvas's top-left corner. Anchored to `last_canvas_rect`, so it sits
 /// below the menu bar in the with-menu-bar mode and at the safe-area edge in the bare one.
 pub fn chip(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
-    if !crate::touch::on(app) || app.ui.view.screen_mode == "standard" {
+    if !crate::touch::on(app) || app.ui.view.screen_mode == craft::ui::shell::ScreenMode::Standard {
         return;
     }
     let canvas = app.last_canvas_rect;

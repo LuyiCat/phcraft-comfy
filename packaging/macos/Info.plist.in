@@ -35,6 +35,11 @@
     <string>fi</string>
     <string>da</string>
     <string>nb</string>
+    <string>hi</string>
+    <string>gu</string>
+    <string>kn</string>
+    <string>ml</string>
+    <string>or</string>
   </array>
   <key>CFBundleDisplayName</key>
   <string>PhotoCraft</string>
@@ -228,6 +233,8 @@
         <string>com.truevision.tga-image</string>
         <string>org.webmproject.webp</string>
         <string>public.avif</string>
+        <string>public.heic</string>
+        <string>public.heif</string>
         <string>public.jpeg</string>
         <string>public.pbm</string>
         <string>public.png</string>

@@ -4,7 +4,7 @@
 //! iPhone's is nobody (`apps/photocraft-ios/src/draw_policy.rs`), while Android, the desktop and
 //! the web keep the default, any input. There is no platform test in the drawing logic itself, so
 //! a change for one shell cannot reach another. The canvas asks the policy before a drawing
-//! gesture starts (`canvas/tool_input.rs`, Liquify, Select and Mask's Refine Edge Brush), the
+//! gesture starts (`canvas/tools/mod.rs` Preflight::press, Liquify, Select and Mask's Refine Edge Brush), the
 //! toolbar, the tool commands and the menus ask it for what they offer, and the touch arbitration
 //! for whether a finger stands a pencil's gesture down.
 

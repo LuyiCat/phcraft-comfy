@@ -35,6 +35,10 @@ jobs:
           path: craft-fonts
           persist-credentials: false
 
+      # The translations at the commit in craft-i18n.rev (crates/ui-base/build.rs).
+      - name: Check out craft-i18n
+        uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
+
       # The PhotoComfy Chinese font pack (docs/photocomfy-fonts.md): downloaded and checked against
       # its lock, like the fonts above, and embedded by apps/photocraft-android/android/build.sh.
       - name: Fetch the PhotoComfy font pack

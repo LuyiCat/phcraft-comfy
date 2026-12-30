@@ -15,8 +15,10 @@
 //! Two fingers flicked left or right across the canvas also undo and redo
 //! (`canvas/two_finger_swipe.rs`).
 
-use super::{PhotocraftApp, Tokens, icons, json, pos2, vec2};
-use egui::{Order, Rect, Stroke, StrokeKind};
+use crate::theme::Tokens;
+use crate::{PhotocraftApp, icons};
+use egui::{Order, Rect, Stroke, StrokeKind, pos2, vec2};
+use serde_json::json;
 
 /// One button: its glyph, its command id, and the menu label it shares (translations and
 /// screen-reader names come from the catalog the Edit menu uses).
@@ -46,11 +48,6 @@ const MARGIN: f32 = 12.0;
 /// change positions off the previous rect — a one-frame settle, like the layer-tray strip.
 pub fn column(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     if !crate::touch::on(app) {
-        return;
-    }
-    // A floating column over a full-screen panel would sit on the Camera Raw dialog (a
-    // floating layer that takes no input there, only in the way).
-    if app.camera_raw.is_some() {
         return;
     }
     let canvas = app.last_canvas_rect;

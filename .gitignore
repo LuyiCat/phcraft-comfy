@@ -11,6 +11,8 @@ target/
 # Local font checkouts and downloads. The tracked copies are in assets/font-packs/.
 /craft-fonts
 /photocomfy-fonts
+/result
+/result-*
 *.log
 __pycache__/
 .DS_Store
@@ -34,3 +36,8 @@ xcuserdata/
 # Editor and dependency-diagnosis snapshots stay local.
 .idea/
 .ios-debug-deps/
+
+# Checked out inside the workspace by the shared nightly workflows (craft-common-actions).
+/.nightly-tools
+/.nightly-input
+/craft-i18n

@@ -347,7 +347,7 @@ fn tip(a: &Archive, shape: Option<GrayTile>, b: &mut BrushSettings, notes: &mut 
     let bundled = a.text("bundledShapePath").unwrap_or("");
     let oval = shape.is_none() && bundled.to_ascii_lowercase().contains("oval");
     match shape {
-        Some(tile) => b.tip = TipShape::Sampled(tile),
+        Some(tile) => b.tip = TipShape::Sampled(tile).into(),
         None => {
             b.hardness = bundled_hardness(bundled);
             if !bundled.is_empty() {

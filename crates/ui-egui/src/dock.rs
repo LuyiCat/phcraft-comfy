@@ -1,23 +1,112 @@
-//! The native dock's state (#88): the panel groups of the end-side dock column, their order,
-//! tab order, hidden tabs, heights and collapse.
+//! The remembered workspace: what `prefs.panelLayout` and a saved workspace hold, the chrome flags (`panels`) and the
+//! dock's workspace (`docking`), and loading one back.
 //!
-//! craft-ui's docking draws every layout (`crate::panel_docking`). Until the workspace is
-//! customized, the default layout is built each frame from this state: one dock column of the
-//! shown groups, top to bottom, where a group the user never resized gets its default height and
-//! the last expanded group (Layers by default) fills what the others leave. The Window menu's
-//! panel toggles, the icon rail, collapse and `ui.set` change this state.
-//!
-//! The layout is [`DockLayout`] in `UiState::dock` (serialisable, drivable with `ui.set`), saved
-//! with Window › Workspace › New Workspace…, reset by Reset Workspace, and remembered across
-//! launches in the preferences (`panelLayout`) while Remember Workspace Changes is on.
+//! The layout is saved when it changes: `panel_docking::apply`, the one path of every change (the dock pass's
+//! included), calls [`persist`] while Remember Workspace Changes is on. The arrangement itself is `app.ui.docking`
+//! (`panel_docking`); a save from before the workspace migrates once when it loads.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{Map, Value};
 
 use crate::PhotocraftApp;
 use crate::state::{DockTabs, Panels};
+
+/// What a saved layout holds: the chrome flags and the workspace.
+pub fn snapshot(app: &PhotocraftApp) -> Value {
+    crate::panel_docking::snapshot(app)
+}
+
+/// Remembers the layout in the preferences while Remember Workspace Changes is on, when it differs from the one
+/// remembered.
+pub fn persist(app: &mut PhotocraftApp) {
+    if !app.session.prefs().workspace.remember_workspace_changes {
+        return;
+    }
+    let now = snapshot(app);
+    if app.session.prefs().panel_layout != now {
+        app.session.prefs.remember(|prefs| prefs.panel_layout = now);
+    }
+}
+
+/// Remembers the contextual task bar's two states, hidden and its place (pinned or not), in the remembered layout
+/// while Remember Workspace Changes is on, as [`persist`] does for the rest of the layout (#19762). Hiding, pinning
+/// and resetting the bar change no dock layout, so nothing saved them; the app calls this when it quits. Only those
+/// two fields change: the rest of the remembered layout stays as its own saves left it. With no layout remembered
+/// yet, a bar that is shown at automatic placement needs nothing saved, and nothing is; a hidden or pinned one is
+/// saved as a `panels` object that holds only the bar's two fields (#20163). Remembering the whole layout there would
+/// keep the default workspace and the other chrome flags as they are now, so a later release's default would never
+/// reach the user: a launch reads a save with no workspace as the default one, and missing chrome flags as shown.
+pub fn persist_task_bar(app: &mut PhotocraftApp) {
+    if !app.session.prefs().workspace.remember_workspace_changes {
+        return;
+    }
+    let mut saved = app.session.prefs().panel_layout.clone();
+    let untouched = app.ui.panels.context_task_bar && app.ui.panels.task_bar == crate::state::TaskBarPlace::default();
+    if saved.get("panels").and_then(Value::as_object).is_none() {
+        if untouched {
+            return;
+        }
+        if !saved.is_object() {
+            saved = Value::Object(Map::new());
+        }
+        if let Some(layout) = saved.as_object_mut() {
+            layout.insert("panels".into(), Value::Object(Map::new()));
+        }
+    }
+    if let Some(panels) = saved.get_mut("panels").and_then(Value::as_object_mut) {
+        panels.insert("context_task_bar".into(), Value::Bool(app.ui.panels.context_task_bar));
+        match serde_json::to_value(app.ui.panels.task_bar) {
+            Ok(place) => {
+                panels.insert("task_bar".into(), place);
+            }
+            Err(err) => log::warn!("Preferences: could not save the task bar's place: {err}"),
+        }
+    }
+    if app.session.prefs().panel_layout != saved {
+        app.session.prefs.remember(|prefs| prefs.panel_layout = saved);
+    }
+}
+
+/// Restores the remembered layout at launch. Unreadable parts keep their defaults.
+pub fn restore(app: &mut PhotocraftApp) {
+    if !app.session.prefs().workspace.remember_workspace_changes {
+        return;
+    }
+    if app.session.prefs().panel_layout.is_null() {
+        return;
+    }
+    let saved = app.session.prefs().panel_layout.clone();
+    // Brush Settings is a transient window: a remembered workspace does not open it on a fresh launch, especially
+    // with no document. A workspace switch keeps it as the workspace saved it.
+    crate::panel_docking::load_at_launch(app, &saved);
+    apply_panels(app, &saved);
+}
+
+/// Applies a saved layout (a workspace or `panelLayout`): its workspace, and its chrome flags when they read.
+pub fn apply(app: &mut PhotocraftApp, v: &Value) {
+    crate::panel_docking::load(app, v);
+    apply_panels(app, v);
+}
+
+/// Applies the chrome flags of a saved layout, when they read.
+fn apply_panels(app: &mut PhotocraftApp, v: &Value) {
+    if let Some(saved) = v.get("panels")
+        && let Ok(mut panels) = serde_json::from_value::<Panels>(saved.clone())
+    {
+        // The embedding host owns this flag, including for layouts that serialize it.
+        panels.menu_bar = app.ui.panels.menu_bar;
+        app.ui.panels = panels;
+    }
+}
+
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+#[path = "task_bar_persist_restart_tests.rs"]
+mod task_bar_persist_restart_tests;
 
 /// A dock panel group (one tab strip).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -149,32 +238,6 @@ impl Group {
     pub fn from_key(key: &str) -> Option<Group> {
         Group::ALL.into_iter().find(|g| g.key() == key)
     }
-
-    pub fn shown(self, panels: &Panels) -> bool {
-        match self {
-            Group::Color => panels.color,
-            Group::Properties => panels.properties,
-            Group::Character => panels.character,
-            Group::Navigator => panels.navigator,
-            Group::History => panels.history,
-            Group::Layers => panels.layers,
-            Group::Brushes => panels.brushes,
-            Group::Comfy => panels.comfy,
-        }
-    }
-
-    pub(crate) fn shown_mut(self, panels: &mut Panels) -> &mut bool {
-        match self {
-            Group::Color => &mut panels.color,
-            Group::Properties => &mut panels.properties,
-            Group::Character => &mut panels.character,
-            Group::Navigator => &mut panels.navigator,
-            Group::History => &mut panels.history,
-            Group::Layers => &mut panels.layers,
-            Group::Brushes => &mut panels.brushes,
-            Group::Comfy => &mut panels.comfy,
-        }
-    }
 }
 
 /// Order, heights, collapsed state and visibility of individual dock tabs.
@@ -304,153 +367,163 @@ impl DockLayout {
     }
 }
 
-/// Show `g` and expand it (Window › <panel>, the icon rail): a panel asked for is always
-/// brought back, whatever state it was left in (#129).
-pub fn reveal(app: &mut PhotocraftApp, g: Group) {
-    *g.shown_mut(&mut app.ui.panels) = true;
-    let selected = *g.tab_mut(&mut app.ui.dock_tabs);
-    let pro = app.ui.theme.is_pro();
-    app.ui.dock.show_tab(g, selected, pro);
-    app.ui.dock.set_collapsed(g, false);
-}
+// ----------------------------------------------------------------------------- portrait touch drawer
 
-/// Icon rail click: a hidden group is shown, a collapsed one expanded and an expanded one
-/// collapsed to its tab strip. A docked group is never hidden from the rail (it used to
-/// toggle visibility, so one stray click made a panel vanish: #129); `docked` is false for
-/// Studio's floating Properties card, which the rail shows and hides.
-pub fn rail_click(app: &mut PhotocraftApp, g: Group, docked: bool) {
-    if !g.shown(&app.ui.panels) {
-        reveal(app, g);
-    } else if !docked {
-        *g.shown_mut(&mut app.ui.panels) = false;
-    } else {
-        let collapse = !app.ui.dock.is_collapsed(g);
-        app.ui.dock.set_collapsed(g, collapse);
+/// The panels and the canvas in the space left by the menus, bars and toolbar. Portrait Touch
+/// Interface replaces the framework dock with the canvas alone, the tool strip on top and the
+/// group drawer below (craft-ui docks only to a screen's side edges, and a portrait iPad has no
+/// side to give); desktop docking is `crate::panel_docking::show`.
+pub fn dock_area(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    use crate::theme::Tokens;
+    let t = Tokens::get(ui.ctx());
+    // The drag-summoned layer tray strip runs before the panels draw, so on the release frame it
+    // still sees the drag the Layers panel clears later in the same pass (layer_tray.rs).
+    crate::panels::layer_tray::drag_strip(app, ui);
+    if crate::touch::portrait(app, ui.ctx()) {
+        // All side panels before the central one (egui's panel order), the drawer under the
+        // canvas (the tool strip is a top panel now; egui stacks bottom panels above whatever
+        // bottom chrome was declared before them, so the drawer lands directly below the canvas).
+        touch_drawer(app, ui);
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE.fill(crate::prefs_ui::pasteboard_color(app).unwrap_or(t.canvas)))
+            .show(ui, |ui| crate::canvas::document_area(app, ui));
+        return;
     }
+    egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| crate::panel_docking::show(app, ui, false));
 }
 
-/// A tab strip's Close: hide `tab` of `g`, and the group with its last tab. When the selected
-/// tab closes, the next one on the strip (or the previous one, for the last) is selected.
-pub(crate) fn close_tab(app: &mut PhotocraftApp, g: Group, tab: usize, pro: bool) {
-    let shown_before = app.ui.dock.visible_tabs(g, pro);
-    app.ui.dock.hide_tab(g, tab, pro);
-    let remaining = app.ui.dock.visible_tabs(g, pro);
-    if remaining.is_empty() {
-        *g.shown_mut(&mut app.ui.panels) = false;
-    } else if *g.tab_mut(&mut app.ui.dock_tabs) == tab {
-        // Prefer the next tab on the strip, or the previous one when closing the last.
-        let at = shown_before.iter().position(|(i, _)| *i == tab).unwrap_or(0);
-        let next = shown_before.iter().skip(at + 1).find(|x| remaining.contains(x)).or_else(|| remaining.last());
-        if let Some(&(next, _)) = next {
-            *g.tab_mut(&mut app.ui.dock_tabs) = next;
+/// The panel drawer below the portrait canvas: one button per panel group (the side rail's
+/// icons), the picked group's tabs and body over the canvas, closed by tapping it again. The
+/// bodies are the dock's own (`crate::panels::dock_body`), and the selected tab is remembered
+/// per group like the desktop dock's.
+fn touch_drawer(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    use crate::theme::Tokens;
+    let t = Tokens::get(ui.ctx());
+    let open = app.touch_drawer;
+    let pro = t.pro;
+    let entries = drawer_entries(app);
+    let bar = 52.0;
+    let body = if open.is_some() { (ui.ctx().input(|i| i.content_rect()).height() * 0.4).clamp(220.0, 360.0) } else { 0.0 };
+    egui::Panel::bottom("touch_panels")
+        .resizable(false)
+        .exact_size(bar + body)
+        .frame(egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin::symmetric(6, 4)))
+        .show(ui, |ui| {
+            egui::ScrollArea::horizontal().id_salt("touch-drawer-groups").auto_shrink([false, true]).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(3.0, 2.0);
+                    for (group, _icon, name) in entries {
+                        if ui.selectable_label(open == Some(group), tl!(name)).clicked() {
+                            app.touch_drawer = (open != Some(group)).then_some(group);
+                        }
+                    }
+                    ui.separator();
+                    crate::panels::layer_tray::footer_button(app, ui, None, &mut Vec::new());
+                });
+            });
+            let Some(group) = open else { return };
+            let tabs = group.tabs(pro);
+            let tab = *group.tab_mut(&mut app.ui.dock_tabs);
+            ui.add_space(2.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(4.0, 2.0);
+                for (index, label) in tabs.iter().enumerate() {
+                    if ui.selectable_label(index == tab, egui::RichText::new(tl!(label)).text_style(egui::TextStyle::Small)).clicked() {
+                        *group.tab_mut(&mut app.ui.dock_tabs) = index;
+                    }
+                }
+            });
+            ui.add_space(2.0);
+            let tab = *group.tab_mut(&mut app.ui.dock_tabs);
+            egui::ScrollArea::vertical()
+                .id_salt(("touch-drawer-body", group.key()))
+                .auto_shrink([false, false])
+                .max_height(ui.available_height())
+                .min_scrolled_height(ui.available_height())
+                .show(ui, |ui| crate::panels::dock_body(app, ui, group, tab));
+        });
+}
+
+/// The portrait drawer's buttons, in order: one per panel group. A build without image
+/// generation (crate::generation) shows no Generate button.
+pub(crate) fn drawer_entries(app: &PhotocraftApp) -> Vec<(Group, &'static str, &'static str)> {
+    [
+        (Group::Layers, "layers", tl!("Layers")),
+        (Group::Properties, "sliders-horizontal", tl!("Properties")),
+        (Group::Color, "palette", tl!("Color & Swatches")),
+        (Group::Navigator, "navigation", tl!("Navigator")),
+        (Group::History, "clock", tl!("History")),
+        (Group::Brushes, "brush", tl!("Brushes")),
+        (Group::Character, "type", tl!("Character")),
+        (Group::Comfy, "sparkles", tl!("Generate")),
+    ]
+    .into_iter()
+    .filter(|(group, _, _)| *group != Group::Comfy || app.generation.offered())
+    .collect()
+}
+
+/// The docking layout's protected canvas panel: the document area beside the dock.
+pub(crate) fn canvas_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    use crate::theme::Tokens;
+    let t = Tokens::get(ui.ctx());
+    let backdrop = if app.ui.view.hides_chrome() { egui::Color32::BLACK } else { crate::prefs_ui::pasteboard_color(app).unwrap_or(t.canvas) };
+    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(backdrop)).show(ui, |ui| crate::canvas::document_area(app, ui));
+}
+
+/// The dock's narrowest width (points).
+pub(crate) const DOCK_MIN_WIDTH: f32 = 250.0;
+
+/// What the dock leaves the toolbar and the canvas when it is widest (points).
+const DOCK_LEAVES: f32 = 400.0;
+
+/// The dock's width range (points) in a window `window_width` wide.
+pub(crate) fn dock_width_range(window_width: f32) -> std::ops::RangeInclusive<f32> {
+    let max = if window_width.is_finite() { (window_width - DOCK_LEAVES).max(520.0) } else { 520.0 };
+    DOCK_MIN_WIDTH..=max
+}
+
+pub(crate) fn dock_width_id() -> egui::Id {
+    egui::Id::unique("dock-width-request")
+}
+
+/// Set the right dock's width on the next frame (`ui.set {dockWidth}`); clamped to its range.
+pub fn request_dock_width(ctx: &egui::Context, w: f32) {
+    let range = dock_width_range(ctx.content_rect().width());
+    let w = if w.is_finite() { w.clamp(*range.start(), *range.end()) } else { *range.start() };
+    ctx.data_mut(|d| d.insert_temp(dock_width_id(), w));
+}
+
+/// One dock group's tab content, drawn by the framework panel registry (or the app's own
+/// generation panel for `Group::Comfy`).
+pub(crate) fn dock_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, group: Group, tab: usize) {
+    let pro = crate::theme::Tokens::get(ui.ctx()).pro;
+    if group == Group::Comfy {
+        if app.generation.offered() {
+            crate::panels::comfy_panel::show(app, ui);
         }
-    }
-}
-
-/// What `prefs.panelLayout` holds: the live layout and open panels.
-pub(crate) fn snapshot(app: &PhotocraftApp) -> Value {
-    let mut layout = json!({"workspace": app.ui.workspace, "panels": app.ui.panels, "dockTabs": app.ui.dock_tabs, "dock": app.ui.dock, "timelineOpen": app.ui.timeline.open, "docking": app.ui.docking, "dockingReturns": app.ui.docking_returns, "dockingCollapsed": app.ui.docking_collapsed});
-    keep_newer(app, &mut layout);
-    layout
-}
-
-/// A saved layout's workspace from a newer version stays as saved while the default layout
-/// shows in its place (craft-ui: keep it on disk, don't overwrite it).
-pub(crate) fn keep_newer(app: &PhotocraftApp, layout: &mut Value) {
-    if let (None, Some(kept), Some(layout)) = (&app.ui.docking, &app.ui.docking_kept, layout.as_object_mut()) {
-        layout.extend(kept.clone());
-    }
-}
-
-/// Remember the layout in the preferences once the user lets go of the mouse (Workspace ›
-/// Remember Workspace Changes), and once panel windows the OS moves or resizes keep still. Cheap:
-/// a small JSON compare per frame.
-pub fn persist(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    // Once the layout changes, the newer workspace is replaced.
-    if app.ui.docking.is_some() {
-        app.ui.docking_kept = None;
-    }
-    if !app.session.prefs().workspace.remember_workspace_changes || ctx.input(|i| i.pointer.any_down()) {
         return;
     }
-    if native_moved(app, ctx) {
-        ctx.request_repaint_after(std::time::Duration::from_millis(100));
-        return;
-    }
-    let now = snapshot(app);
-    if app.session.prefs().panel_layout != now {
-        app.session.prefs.edit(|p| p.panel_layout = now);
-    }
-}
-
-/// A floating panel's own window has another place than last frame. A move or resize by its OS
-/// title bar or edges changes the place each frame with no button down in any of the app's
-/// windows.
-fn native_moved(app: &PhotocraftApp, ctx: &egui::Context) -> bool {
-    let places: Vec<(u64, [f32; 4])> =
-        app.ui.docking.iter().flat_map(|workspace| workspace.layout.floating.iter().filter_map(|window| Some((window.id, window.native?)))).collect();
-    let id = egui::Id::unique("dock-native-places");
-    ctx.data_mut(|data| {
-        let moved = data.get_temp::<Vec<(u64, [f32; 4])>>(id).is_some_and(|last| last != places);
-        data.insert_temp(id, places);
-        moved
-    })
-}
-
-/// Restore the remembered layout at launch. Unreadable parts keep their defaults.
-pub fn restore(app: &mut PhotocraftApp) {
-    if !app.session.prefs().workspace.remember_workspace_changes {
-        return;
-    }
-    let saved = app.session.prefs().panel_layout.clone();
-    apply(app, &saved);
-    // The floating Brush Settings window is transient, not a dock panel: remembering the
-    // workspace must not leave it open on a fresh launch, especially with no document.
-    // Explicit workspace switches still use `apply` and keep their stored panel visibility.
-    app.ui.panels.brush_settings = false;
-    if let Some(ws) = saved.get("workspace").and_then(Value::as_str) {
-        app.ui.workspace = ws.to_string();
-    }
-}
-
-/// Apply the `panels`, `dockTabs`, `dock` and `timelineOpen` parts of a saved layout
-/// (a workspace or `panelLayout`). Missing or invalid dock parts are left alone; old
-/// layouts without Timeline visibility restore it closed.
-///
-/// `craft_ui::docking::DockArea` keeps only transient drag/focus data in `ctx.data`; the
-/// split/tab arrangement is the app's own `craft_ui::docking::Layout` JSON stored here. If a
-/// layout saved by a different craft-ui revision no longer deserializes, it is dropped and the
-/// legacy layout is rebuilt (the split/tab arrangement resets). Panel widths are a separate
-/// `egui::PanelState` migration and still carry over.
-pub fn apply(app: &mut PhotocraftApp, v: &Value) {
-    app.ui.docking_reveal = None;
-    app.ui.docking_generation = app.ui.docking_generation.wrapping_add(1);
-    (app.ui.docking, app.ui.docking_returns) = crate::panel_docking::load(v).map_or((None, Default::default()), |(w, r)| (Some(w), r));
-    app.ui.docking_kept = (app.ui.docking.is_none() && crate::panel_docking::newer(v))
-        .then(|| ["docking", "dockingReturns", "dockingCollapsed"].into_iter().filter_map(|key| Some((key.to_owned(), v.get(key)?.clone()))).collect());
-    // Collapsed custom groups belong to the workspace; the native dock keeps its own flags.
-    app.ui.docking_collapsed = match app.ui.docking {
-        Some(_) => v.get("dockingCollapsed").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default(),
-        None => Vec::new(),
+    let label = group.tabs(pro).get(tab).copied().unwrap_or("");
+    let id = match (group, label) {
+        (Group::Color, "Color") => "color",
+        (Group::Color, "Swatches") => "swatches",
+        (Group::Color, "Gradients") => "gradients",
+        (Group::Color, "Patterns") => "patterns",
+        (Group::Properties, "Properties") => "properties",
+        (Group::Properties, "Adjustments") => "adjustments",
+        (Group::Character, "Character") => "character",
+        (Group::Character, "Paragraph") => "paragraph",
+        (Group::Navigator, "Navigator") => "navigator",
+        (Group::Navigator, "Histogram") => "histogram",
+        (Group::Navigator, "Info") => "info",
+        (Group::History, "History") => "history",
+        (Group::History, "Actions") => "actions",
+        (Group::History, "Layer Comps") => "layerComps",
+        (Group::Layers, "Layers") => "layers",
+        (Group::Layers, "Channels") => "channels",
+        (Group::Layers, "Paths") => "paths",
+        (Group::Brushes, _) => "brushes",
+        _ => return,
     };
-    if let Some(mut p) = v.get("panels").and_then(|p| serde_json::from_value::<Panels>(p.clone()).ok()) {
-        // The embedding host owns these flags, including for layouts that serialize them.
-        p.menu_bar = app.ui.panels.menu_bar;
-        p.rail = app.ui.panels.rail;
-        app.ui.panels = p;
-    }
-    if let Some(t) = v.get("dockTabs").and_then(|t| serde_json::from_value(t.clone()).ok()) {
-        app.ui.dock_tabs = t;
-    }
-    if let Some(d) = v.get("dock").and_then(|d| serde_json::from_value(d.clone()).ok()) {
-        app.ui.dock = d;
-    }
-    crate::panel_docking::sync_visibility(app);
-    app.ui.timeline.open = v.get("timelineOpen").and_then(Value::as_bool).unwrap_or(false);
-    if !app.ui.timeline.open {
-        app.ui.timeline.playing = false;
-    }
+    crate::panel_docking::body(app, ui, id);
 }
-
-#[cfg(test)]
-mod tests;
